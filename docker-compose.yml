@@ -1,0 +1,31 @@
+services:
+  dns-block:
+    build: .
+    container_name: dns-block
+    restart: unless-stopped
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+      - "80:80/tcp"
+      - "8888:8888/tcp"
+    environment:
+      - TZ=America/Sao_Paulo
+      - DNS_BLOCK_HTTP_ADDR=:80
+      - DNS_BLOCK_DNS_ADDR=:53
+      - DNS_BLOCK_WEBHOOK_ADDR=:8888
+      - DNS_BLOCK_DATA_DIR=/app/data
+      # Opcional: restringir zonas do Kubernetes external-dns
+      # - DNS_BLOCK_WEBHOOK_DOMAINS=k8s.home.arpa,home.arpa
+      # Opcional: autenticar o webhook do external-dns
+      # - DNS_BLOCK_WEBHOOK_TOKEN=troque-por-um-segredo
+      # Opcional: exigir Bearer token no endpoint Prometheus /metrics
+      # - DNS_BLOCK_METRICS_TOKEN=troque-por-um-segredo
+      # Opcional: sub-redes extras (ex: pods Kubernetes ou prefixo IPv6 da operadora)
+      # - DNS_BLOCK_ALLOW_CIDRS=10.42.0.0/16
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3

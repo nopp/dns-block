@@ -1,0 +1,27 @@
+[Unit]
+Description=dns-block — DNS AdBlocker, DoH, Local DNS & Kubernetes external-dns Webhook
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dns-block
+Group=dns-block
+StateDirectory=dns-block
+WorkingDirectory=/var/lib/dns-block
+ExecStart=/usr/local/bin/dns-block -http :80 -dns :53 -webhook :8888 -data /var/lib/dns-block
+Restart=always
+RestartSec=3
+
+# Permite abrir portas 53 e 80 sem rodar como root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/dns-block
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

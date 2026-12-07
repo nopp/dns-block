@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<title>dns-block — Proteção DNS &amp; Controle Parental</title>
+<link rel="icon" type="image/png" href="/logo-icon.png">
+<style>
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-2:#f9fafb;
+  --border:#e5e7eb;
+  --border-strong:#f5c29b;
+  --primary:#df5c10;
+  --primary-light:#f07022;
+  --primary-soft:#fff3e8;
+  --primary-hover:#c84e0b;
+  --text:#182026;
+  --muted:#5c6670;
+  --danger:#dc2626;
+  --danger-soft:#fef2f2;
+  --success:#e06115;
+  --success-soft:#fff1e4;
+  --warn:#b45309;
+  --warn-soft:#fef3c7;
+  --purple:#6366f1;
+  --purple-soft:#eef2ff;
+  --radius:14px;
+  --shadow:0 2px 10px rgba(24,32,38,.05),0 1px 2px rgba(24,32,38,.04);
+  --sidebar-w:252px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:14px}
+.hidden{display:none!important}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid transparent;font-weight:600;cursor:pointer;transition:.16s all;white-space:nowrap}
+.btn svg{width:16px;height:16px;flex-shrink:0}
+.btn-primary{background:linear-gradient(135deg,#fa8a34,#e05c12);color:#fff;box-shadow:0 3px 12px rgba(240,112,34,.28)}
+.btn-primary:hover{filter:brightness(1.05);transform:translateY(-1px);box-shadow:0 5px 16px rgba(240,112,34,.36)}
+.btn-outline{background:#fff;color:var(--primary);border-color:var(--border-strong)}
+.btn-outline:hover{background:var(--primary-soft);border-color:var(--primary-light)}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:#fecaca}
+.btn-danger:hover{background:#fee2e2}
+.btn-success{background:var(--success-soft);color:var(--success);border-color:#f9cba8}
+.btn-success:hover{background:#ffe5ce}
+.btn-ghost{background:transparent;color:var(--muted);padding:7px 10px}
+.btn-ghost:hover{background:var(--primary-soft);color:var(--primary)}
+.btn-sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+
+/* Inputs */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:5px;letter-spacing:.01em}
+.field small{display:block;font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
+input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
+  width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--text);outline:none;transition:.15s all
+}
+input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-shadow:0 0 0 3px rgba(240,112,34,.18)}
+
+/* Auth & Setup Wizard */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at top right,#ffe4cc 0%,#f5f6f8 52%,#ffffff 100%)}
+.auth-card{width:100%;max-width:490px;background:#fff;border:1px solid var(--border);border-top:4px solid var(--primary-light);border-radius:18px;box-shadow:0 20px 50px rgba(24,32,38,.1);padding:32px}
+.brand-logo-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px;gap:6px}
+.brand-logo-img{height:52px;width:auto;max-width:230px;object-fit:contain}
+.brand-sub{font-size:12.5px;color:var(--muted)}
+
+.stepper{display:flex;gap:8px;margin-bottom:20px}
+.step-pill{flex:1;text-align:center;padding:8px 6px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;font-weight:700;color:var(--muted)}
+.step-pill.active{background:var(--primary-soft);border-color:var(--primary-light);color:var(--primary)}
+.step-pill.done{background:var(--success-soft);border-color:#f4b98a;color:var(--success)}
+
+.wifi-list{max-height:210px;overflow-y:auto;border:1.5px solid var(--border);border-radius:11px;margin-bottom:13px;background:var(--surface-2)}
+.wifi-item{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:.12s background}
+.wifi-item:last-child{border-bottom:none}
+.wifi-item:hover{background:var(--primary-soft)}
+.wifi-item.selected{background:#ffe3cc;font-weight:700}
+.wifi-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.sig-bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.sig-bars span{width:3px;border-radius:2px;background:#cbd5e1}
+.sig-bars span.on{background:var(--primary-light)}
+
+/* App Shell: Desktop Sidebar + Mobile Bottom Nav */
+.app-shell{display:flex;min-height:100vh}
+.sidebar{width:var(--sidebar-w);background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;z-index:30;padding:18px 14px;box-shadow:2px 0 12px rgba(24,32,38,.03)}
+.sidebar::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#fa8a34,#e05810)}
+.sb-brand{display:flex;align-items:center;justify-content:center;padding:6px 6px 16px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.sb-brand img{height:38px;width:auto;max-width:196px;object-fit:contain}
+.sb-nav{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.sb-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s all;border:none;background:transparent;width:100%;text-align:left;position:relative}
+.sb-item svg{width:18px;height:18px;flex-shrink:0}
+.sb-item:hover{background:var(--surface-2);color:var(--text)}
+.sb-item.active{background:var(--primary-soft);color:var(--primary);font-weight:700;box-shadow:inset 3.5px 0 0 var(--primary-light)}
+.sb-foot{border-top:1px solid var(--border);padding-top:14px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.sb-ip-box{background:#182026;color:#fff;border:1px solid #2b3640;border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;transition:.15s all}
+.sb-ip-box:hover{background:#222c34;border-color:var(--primary-light)}
+.sb-ip-box .mono{color:#fdba74!important}
+.sb-ip-box div>div:first-child{color:#9ca3af!important}
+
+.main-area{flex:1;margin-left:var(--sidebar-w);min-width:0;display:flex;flex-direction:column}
+.mobile-bar{display:none;background:#fff;border-bottom:1px solid var(--border);border-top:3px solid var(--primary-light);padding:10px 15px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:25}
+.mobile-bar img{height:28px;width:auto;object-fit:contain}
+.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);z-index:35;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(24,32,38,.08)}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;padding:4px 2px;cursor:pointer;border-radius:9px}
+.bn-item svg{width:20px;height:20px}
+.bn-item.active{color:var(--primary);background:var(--primary-soft)}
+
+.container{max-width:1140px;width:100%;margin:0 auto;padding:24px 26px 90px}
+@media(max-width:900px){
+  .sidebar{display:none}
+  .main-area{margin-left:0}
+  .mobile-bar{display:flex}
+  .bottom-nav{display:flex}
+  .container{padding:16px 14px 95px}
+}
+
+/* Hero Protection Card — Sleek Dark Charcoal + Orange Accent */
+.hero-card{background:linear-gradient(135deg,#192128 0%,#26303a 100%);border:1px solid #2f3b47;border-left:5px solid var(--primary-light);border-radius:16px;padding:22px 24px;box-shadow:0 10px 28px rgba(24,32,38,.12);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;color:#fff}
+.hero-card.paused{background:linear-gradient(135deg,#2a2117 0%,#3c2c1b 100%);border-color:#594025;border-left-color:#f59e0b}
+.hero-card.off{background:linear-gradient(135deg,#2a181a 0%,#3f1e22 100%);border-color:#5c282e;border-left-color:#ef4444}
+.hero-left{display:flex;align-items:center;gap:16px;min-width:240px;flex:1}
+.hero-shield{width:58px;height:58px;border-radius:14px;background:#ffffff;border:2px solid rgba(250,138,52,.45);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 20px rgba(240,112,34,.28);padding:7px}
+.hero-shield img{width:100%;height:100%;object-fit:contain}
+.hero-title{font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-.3px}
+.hero-sub{font-size:13.5px;color:#cbd5e1;margin-top:3px}
+.hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hero-actions .btn-outline{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.22)}
+.hero-actions .btn-outline:hover{background:rgba(240,112,34,.25);border-color:var(--primary-light)}
+.hero-actions select{background:#ffffff;color:var(--text);border-color:rgba(255,255,255,.25)}
+
+/* Grids & Cards */
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}
+@media(max-width:1080px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:1fr}}
+@media(max-width:680px){.grid-4,.grid-2{grid-template-columns:1fr}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
+.grid-4 .card,.grid-3 .card,.grid-2 .card{margin-bottom:0}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.card-title{font-size:15.5px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;letter-spacing:-.15px}
+.card-sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.page-title{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.4px}
+.page-sub{font-size:13px;color:var(--muted);margin-top:2px}
+
+/* KPI */
+.kpi{position:relative;overflow:hidden;padding:18px;border-top:3px solid var(--primary-light);transition:.16s transform,.16s box-shadow}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(24,32,38,.08)}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.kpi-icon{width:34px;height:34px;border-radius:9px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}
+.kpi-icon.red{background:var(--danger-soft);color:var(--danger)}
+.kpi-icon.green{background:var(--success-soft);color:var(--success)}
+.kpi-icon.purple{background:var(--purple-soft);color:var(--purple)}
+.kpi-icon svg{width:18px;height:18px}
+.kpi-label{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi-val{font-size:27px;font-weight:800;color:var(--text);line-height:1.15;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.b-green{background:var(--primary-soft);color:var(--primary)}
+.b-ok{background:var(--success-soft);color:var(--success)}
+.b-red{background:var(--danger-soft);color:var(--danger)}
+.b-purple{background:var(--purple-soft);color:var(--purple)}
+.b-warn{background:var(--warn-soft);color:var(--warn)}
+
+/* Subtabs & Segmented Selector */
+.subtabs{display:inline-flex;background:#eef0f3;border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
+.subtab{padding:7px 13px;border-radius:7px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;border:none;background:transparent;transition:.15s all}
+.subtab:hover{color:var(--text)}
+.subtab.active{background:linear-gradient(135deg,#fa8a34,#e55e14);color:#fff;box-shadow:0 2px 8px rgba(240,112,34,.3)}
+
+.seg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+@media(max-width:600px){.seg-3{grid-template-columns:1fr}}
+.seg-opt{border:1.5px solid var(--border);border-radius:12px;padding:13px 14px;background:var(--surface-2);cursor:pointer;text-align:left;transition:.16s all}
+.seg-opt:hover{border-color:var(--primary-light);background:#fff}
+.seg-opt.active{border-color:var(--primary-light);background:var(--primary-soft);box-shadow:0 0 0 3px rgba(240,112,34,.15)}
+.seg-opt-t{font-size:14px;font-weight:800;color:var(--text)}
+.seg-opt-d{font-size:12px;color:var(--muted);margin-top:3px}
+
+/* Chart */
+.chart-box{width:100%;height:190px;display:flex;align-items:flex-end;gap:5px;padding:14px 4px 4px;border-bottom:1px solid var(--border)}
+.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;position:relative}
+.bar-col:hover .bar-tip{opacity:1}
+.bar-seg{width:100%;max-width:24px;border-radius:5px 5px 2px 2px;transition:.3s height}
+.bar-allow{background:linear-gradient(180deg,#fb923c,#f07022)}
+.bar-block{background:linear-gradient(180deg,#f43f5e,#dc2626)}
+.bar-tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#182026;color:#fff;font-size:11px;padding:5px 9px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;z-index:10;margin-bottom:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.chart-axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:7px}
+
+/* Rank Bars */
+.rank-row{margin-bottom:12px}
+.rank-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:5px;gap:8px}
+.rank-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-track{height:7px;background:#f1f3f5;border-radius:999px;overflow:hidden}
+.rank-fill{height:100%;background:linear-gradient(90deg,#fb923c,#e05c12);border-radius:999px}
+.rank-fill.red{background:linear-gradient(90deg,#f87171,#dc2626)}
+
+/* Tables + Mobile Cards */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:#fff8f2}
+.log-cards-mobile{display:none;flex-direction:column;gap:10px}
+.log-mcard{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-2)}
+.log-mtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.log-mdom{font-weight:700;word-break:break-all;margin-bottom:8px;font-size:13.5px}
+.log-mbot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:720px){
+  .desktop-log-table{display:none}
+  .log-cards-mobile{display:flex}
+}
+
+/* Switch */
+.switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;inset:0;background:#d1d5db;transition:.2s;border-radius:999px}
+.slider:before{position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;background:#fff;transition:.2s;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+input:checked+.slider{background:var(--primary-light)}
+input:checked+.slider:before{transform:translateX(20px)}
+
+/* Cards Grid */
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.svc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface-2);transition:.15s all}
+.svc-card.blocked{border-color:#fca5a5;background:#fef2f2}
+.svc-card.privacy{border-color:var(--border-strong);background:#fff5ec}
+
+.dev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.dev-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.dev-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dev-ico{width:42px;height:42px;border-radius:11px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dev-ico svg{width:22px;height:22px}
+
+/* Progress & Banners */
+.prog-track{width:100%;height:10px;background:#eef0f3;border-radius:999px;overflow:hidden;margin-top:8px}
+.prog-fill{height:100%;background:linear-gradient(90deg,#fb923c,#e05c12);transition:.3s width}
+.banner{padding:14px 16px;border-radius:12px;border:1px solid var(--border-strong);background:var(--primary-soft);color:#7c2d12;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
+.banner.warn{background:var(--warn-soft);border-color:#fcd34d;color:#78350f}
+.banner.err{background:var(--danger-soft);border-color:#fca5a5;color:#991b1b}
+.banner.ok{background:var(--success-soft);border-color:#f9cba8;color:#9a3412}
+
+.float-sync{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:45;background:#182026;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 12px 32px rgba(24,32,38,.32);display:flex;align-items:center;gap:14px;max-width:92vw;flex-wrap:wrap}
+@media(max-width:900px){.float-sync{bottom:74px}}
+
+details.adv{border:1px solid var(--border);border-radius:11px;padding:11px 14px;background:var(--surface-2);margin:12px 0}
+details.adv summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--primary);list-style:none;display:flex;align-items:center;justify-content:space-between}
+details.adv[open] summary{margin-bottom:12px}
+
+.guide-step{padding:15px 17px;border:1px solid var(--border);border-left:3px solid var(--primary-light);border-radius:11px;background:var(--surface-2);margin-bottom:12px}
+.guide-step h4{color:var(--primary);margin-bottom:6px;font-size:14.5px}
+.code-pill{display:inline-flex;align-items:center;gap:6px;background:#182026;color:#fdba74;padding:3px 10px;border-radius:7px;font-family:monospace;font-size:12.5px;font-weight:700}
+
+/* Modals */
+.modal-bg{position:fixed;inset:0;background:rgba(24,32,38,.52);backdrop-filter:blur(4px);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal-box{width:100%;max-width:450px;background:#fff;border:1px solid var(--border);border-top:4px solid var(--primary-light);border-radius:18px;padding:24px;box-shadow:0 24px 55px rgba(24,32,38,.25);max-height:88vh;display:flex;flex-direction:column}
+.modal-box.wide{max-width:740px}
+.modal-title{font-size:18px;font-weight:800;margin-bottom:5px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:14px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.icon-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.ipick{border:1.5px solid var(--border);border-radius:10px;padding:10px 6px;background:var(--surface-2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.ipick svg{width:20px;height:20px}
+.ipick.active{border-color:var(--primary-light);background:var(--primary-soft);color:var(--primary)}
+
+.cat-list{overflow-y:auto;flex:1;border:1px solid var(--border);border-radius:11px;background:var(--surface-2)}
+.cat-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border);background:#fff}
+.cat-item:last-child{border-bottom:none}
+
+#toast{position:fixed;top:18px;right:20px;z-index:99;background:#182026;color:#fff;border-left:4px solid var(--primary-light);padding:12px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;transform:translateY(-10px);transition:.25s all;pointer-events:none;max-width:360px}
+#toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ==================== SETUP WIZARD VIEW ==================== -->
+<div id="view-setup" class="auth-wrap hidden">
+  <div class="auth-card">
+    <div class="brand-logo-wrap">
+      <img src="/logo-full.png" alt="dns-block" class="brand-logo-img">
+      <div class="brand-sub">Configuração Inicial &bull; Bloqueio de Anúncios &amp; Privacidade</div>
+    </div>
+
+    <div class="stepper">
+      <div id="stp-1" class="step-pill active">1. Conta Admin</div>
+      <div id="stp-2" class="step-pill">2. Rede Local</div>
+      <div id="stp-3" class="step-pill">3. Concluído</div>
+    </div>
+
+    <div id="setup-step-1">
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Crie um usuário e senha de administrador para proteger o painel do dns-block.</p>
+      <div class="field"><label>Nome de usuário</label><input id="su-user" type="text" placeholder="Ex: admin" autocomplete="username"></div>
+      <div class="field"><label>Senha (mínimo 4 caracteres)</label><input id="su-pass" type="password" placeholder="Digite sua senha" autocomplete="new-password"></div>
+      <div class="field"><label>Confirmar senha</label><input id="su-pass2" type="password" placeholder="Repita sua senha" autocomplete="new-password"></div>
+      <div id="su-err" class="banner err hidden"></div>
+      <button class="btn btn-primary" style="width:100%" onclick="submitSetupAccount()">Criar Conta e Avançar &rarr;</button>
+    </div>
+
+    <div id="setup-step-2" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+        <span style="font-size:13px;font-weight:700">Redes disponíveis</span>
+        <button class="btn btn-outline btn-sm" onclick="scanWifi('setup-wifi-list','sw-ssid')">Atualizar</button>
+      </div>
+      <div id="setup-wifi-list" class="wifi-list">
+        <div style="padding:18px;text-align:center;color:var(--muted);font-size:13px">Buscando redes...</div>
+      </div>
+      <div class="field"><label>Nome da rede</label><input id="sw-ssid" type="text" placeholder="Selecione acima ou digite o nome"></div>
+      <div class="field"><label>Senha da rede (opcional)</label><input id="sw-pass" type="password" placeholder="Senha da sua rede"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border:1px solid var(--border);border-radius:11px;margin-bottom:10px;background:var(--surface-2)">
+        <div>
+          <div style="font-size:13px;font-weight:700">IP Fixo (Recomendado para DNS)</div>
+          <div style="font-size:11.5px;color:var(--muted)">Evita que o IP mude ao reiniciar o roteador</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="sw-static" onchange="toggleStaticFields('sw-static','sw-static-box')"><span class="slider"></span></label>
+      </div>
+      <div id="sw-static-box" class="hidden" style="margin-bottom:12px">
+        <div class="grid-2" style="gap:10px;margin-bottom:8px">
+          <div class="field" style="margin:0"><label>IP do dns-block</label><input id="sw-ip" type="text" value="192.168.1.53"></div>
+          <div class="field" style="margin:0"><label>Gateway (Roteador)</label><input id="sw-gw" type="text" value="192.168.1.1"></div>
+        </div>
+        <div class="field" style="margin:0"><label>Máscara de Sub-rede</label><input id="sw-sn" type="text" value="255.255.255.0"></div>
+      </div>
+      <div id="sw-err" class="banner err hidden"></div>
+      <button id="btn-connect-wifi" class="btn btn-primary" style="width:100%" onclick="submitSetupWifi()">Salvar Rede e Continuar</button>
+    </div>
+
+    <div id="setup-step-3" class="hidden">
+      <div class="banner ok" style="display:block">
+        <strong>dns-block conectado na sua rede!</strong><br>
+        Acessível de qualquer celular ou PC (inclusive no cabo de rede) com <strong>DNS Privado (DoH)</strong> ativado.
+      </div>
+      <div class="guide-step">
+        <h4>Endereço do Painel &amp; Servidor DNS (Porta 53)</h4>
+        <p style="font-size:13px;margin-bottom:8px">Anote o IP abaixo para abrir o painel e configurar o DNS na casa:</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <span class="code-pill" id="done-ip">192.168.x.x</span>
+          <span class="code-pill" id="done-mdns">http://dns-block.local</span>
+        </div>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:15px">Ao clicar abaixo, o servidor entrará em modo de operação normal e iniciará o download das listas completas de bloqueio em segundo plano.</p>
+      <button class="btn btn-primary" style="width:100%" onclick="finishSetup()">Finalizar e Ativar dns-block</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="view-login" class="auth-wrap hidden">
+  <div class="auth-card" style="max-width:400px">
+    <div class="brand-logo-wrap">
+      <img src="/logo-full.png" alt="dns-block" class="brand-logo-img">
+      <div class="brand-sub">DNS Privado (DoH) &amp; Proteção Residencial</div>
+    </div>
+    <div class="field"><label>Usuário</label><input id="lg-user" type="text" autocomplete="username"></div>
+    <div class="field"><label>Senha</label><input id="lg-pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitLogin()"></div>
+    <div id="lg-err" class="banner err hidden"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="submitLogin()">Entrar no dns-block</button>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="view-app" class="app-shell hidden">
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <img src="/logo-full.png" alt="dns-block">
+    </div>
+    <nav class="sb-nav" id="sb-nav"></nav>
+    <div class="sb-foot">
+      <div class="sb-ip-box" onclick="copyDnsIp()" title="Clique para copiar o IP DNS">
+        <div>
+          <div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase">Servidor DNS (Porta 53)</div>
+          <div class="mono" style="font-weight:800;color:var(--primary)" id="sb-ip">...</div>
+        </div>
+        <span class="badge b-green">Copiar</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px">
+        <span id="sb-doh-badge" class="badge b-ok">DoH Privado</span>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="main-area">
+    <div class="mobile-bar">
+      <img src="/logo-full.png" alt="dns-block">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span class="badge b-green mono" onclick="copyDnsIp()" id="mb-ip">...</span>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
+      </div>
+    </div>
+
+    <main class="container">
+      <!-- ==================== TAB: INÍCIO ==================== -->
+      <section id="tab-dashboard">
+        <div id="hero-card" class="hero-card">
+          <div class="hero-left">
+            <div class="hero-shield"><img src="/logo-icon.png" alt="dns-block"></div>
+            <div>
+              <div class="hero-title" id="hero-title">Sua casa está protegida</div>
+              <div class="hero-sub" id="hero-sub">Carregando resumo da sua rede...</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" id="hero-pills"></div>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-outline btn-sm" onclick="copyDnsIp()">Copiar IP DNS</button>
+            <select id="prot-select" style="width:auto;padding:7px 11px;font-size:13px;font-weight:700" onchange="changeProtectionMode(this.value)">
+              <option value="on">Proteção Ativa</option>
+              <option value="pause5">Pausar filtro (5 min)</option>
+              <option value="pause30">Pausar filtro (30 min)</option>
+              <option value="off">Filtro Desativado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Consultas DNS</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span></div>
+            <div class="kpi-val" id="k-total">0</div>
+            <div class="kpi-sub" id="k-ret">Retenção: 30 dias</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Anúncios Bloqueados</span><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span></div>
+            <div class="kpi-val" id="k-blocked">0</div>
+            <div class="kpi-sub"><span class="badge b-red" id="k-pct">0%</span> de bloqueio</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Latência Média</span><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></div>
+            <div class="kpi-val" id="k-lat">0 ms</div>
+            <div class="kpi-sub"><span class="badge b-ok" id="k-cache">0%</span> em cache</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-top"><span class="kpi-label">Domínios Bloqueados (Listas)</span><span class="kpi-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span></div>
+            <div class="kpi-val" id="k-domains">0</div>
+            <div class="kpi-sub" id="k-ratio">Carregando listas...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Atividade DNS da Casa</div>
+              <div class="card-sub">Laranja: Permitidas &bull; Vermelho: Anúncios, rastreadores e bloqueios</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="subtabs">
+                <button id="ch-24h" class="subtab active" onclick="setChartMode('24h')">Últimas 24h</button>
+                <button id="ch-days" class="subtab" onclick="setChartMode('days')">Histórico (Dias)</button>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="loadDashboard()">Atualizar</button>
+            </div>
+          </div>
+          <div id="chart-main" class="chart-box"></div>
+          <div id="chart-axis" class="chart-axis"><span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>Agora</span></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><div class="card-title">Top Domínios Bloqueados</div></div>
+            <div id="top-blocked"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Top Domínios Consultados</div></div>
+            <div id="top-queried"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: CONTROLE PARENTAL ==================== -->
+      <section id="tab-parental" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Controle Parental</div>
+            <div class="page-sub">Proteja crianças e adolescentes em todos os celulares, tablets, PCs e Smart TVs da casa</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">YouTube Modo Restrito &amp; Busca Segura</div>
+              <div class="card-sub">Força o Modo Restrito do YouTube pela rede — as crianças não conseguem desativar no aplicativo</div>
+            </div>
+          </div>
+          <div class="seg-3">
+            <button id="yt-opt-0" class="seg-opt" onclick="setYoutubeMode(0)">
+              <div class="seg-opt-t">Desligado</div>
+              <div class="seg-opt-d">YouTube normal sem filtro da rede</div>
+            </button>
+            <button id="yt-opt-1" class="seg-opt" onclick="setYoutubeMode(1)">
+              <div class="seg-opt-t">Moderado</div>
+              <div class="seg-opt-d">Filtra vídeos adultos e impróprios mantendo maior catálogo</div>
+            </button>
+            <button id="yt-opt-2" class="seg-opt" onclick="setYoutubeMode(2)">
+              <div class="seg-opt-t">Estrito (Infantil)</div>
+              <div class="seg-opt-d">Filtro máximo do YouTube + oculta comentários e vídeos sensíveis</div>
+            </button>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);margin-top:12px">
+            <div>
+              <div style="font-weight:700;font-size:14px">Forçar SafeSearch (Google e Bing)</div>
+              <div class="card-sub">Remove automaticamente imagens e resultados adultos das buscas em toda a casa</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="par-safesearch" onchange="saveParentalExtras()"><span class="slider"></span></label>
+          </div>
+
+          <div class="banner" style="margin-top:12px;margin-bottom:0;font-size:12.5px">
+            <div><strong>Sobre canais específicos do YouTube:</strong> via DNS é possível forçar o Modo Restrito ou bloquear o YouTube inteiro, mas o nome de cada canal trafega criptografado dentro do HTTPS. Para liberar apenas canais escolhidos, combine este filtro com o app <strong>YouTube Kids</strong> no modo <em>"Somente conteúdo aprovado"</em>.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Horário de Pausa (Hora de Dormir / Estudar)</div>
+              <div class="card-sub">Bloqueia automaticamente YouTube, Redes Sociais e Jogos durante a faixa de horário definida</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="par-bed-en" onchange="saveParentalExtras()"><span class="slider"></span></label>
+          </div>
+          <div class="grid-2" style="margin-bottom:0;align-items:end">
+            <div class="field" style="margin:0"><label>Bloquear a partir das</label><select id="par-bed-start" onchange="saveParentalExtras()"></select></div>
+            <div class="field" style="margin:0"><label>Liberar novamente às</label><select id="par-bed-end" onchange="saveParentalExtras()"></select></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Categorias de Conteúdo</div>
+              <div class="card-sub">Bloqueio imediato dos domínios principais + lista completa do GitHub</div>
+            </div>
+          </div>
+          <div id="cat-grid" class="svc-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Sites, Aplicativos e Jogos</div>
+              <div class="card-sub">Restrinja o acesso a aplicativos, redes e jogos específicos com efeito imediato em toda a casa</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <div class="subtabs">
+                <button id="af-all" class="subtab active" onclick="setAppFilter('all')">Todos</button>
+                <button id="af-social" class="subtab" onclick="setAppFilter('social')">Redes &amp; Vídeos</button>
+                <button id="af-game" class="subtab" onclick="setAppFilter('game')">Jogos</button>
+              </div>
+              <input id="app-search" type="text" placeholder="Buscar app ou jogo..." style="width:175px;padding:7px 11px" oninput="renderAppsGrid()">
+            </div>
+          </div>
+          <div id="apps-grid" class="svc-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: PRIVACIDADE & LISTAS ==================== -->
+      <section id="tab-privacy" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Privacidade, Listas &amp; Filtros</div>
+            <div class="page-sub">Listas completas de bloqueio, rastreamento nativo e regras manuais</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Sincronização de Listas Completas</div>
+              <div class="card-sub">Baixa e mantém listas completas do GitHub e AdGuard em texto puro (<span class="mono">blocklist.txt</span>) com consulta exata instantânea</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select id="sync-schedule" style="width:auto;padding:7px 11px" onchange="saveSyncSchedule()">
+                <option value="0">Atualização Manual</option>
+                <option value="1">Auto-atualizar a cada 24h</option>
+                <option value="2">Auto-atualizar a cada 7 dias</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="triggerSyncNow()">Atualizar Agora</button>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-bottom:0">
+            <div class="guide-step" style="margin:0"><div class="card-sub">Domínios Únicos Ativos</div><div style="font-size:22px;font-weight:800;color:var(--primary)" id="hl-total">0</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Tamanho da Lista (blocklist.txt)</div><div style="font-size:16px;font-weight:800;color:var(--success)" id="hl-size">0 KB</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Espaço Livre em Disco</div><div style="font-size:16px;font-weight:800" id="hl-disk">-</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Listas de Bloqueio</div>
+              <div class="card-sub">AdGuard DNS Filter + Malware ativados por padrão. As atualizações acontecem automaticamente em segundo plano.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openAdguardCatalog()">+ Buscar Mais Listas</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ativa</th><th>Lista</th><th>Origem</th><th>Domínios</th><th>Status</th><th>Ação</th></tr></thead>
+              <tbody id="lists-body"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+            <div style="font-weight:700;font-size:14px;margin-bottom:10px">Adicionar Lista Personalizada por URL</div>
+            <div class="grid-2" style="margin-bottom:10px">
+              <div class="field" style="margin:0"><label>Nome da Lista</label><input id="nl-name" type="text" placeholder="Ex: Minha Lista GitHub"></div>
+              <div class="field" style="margin:0"><label>URL Raw (HTTPS)</label><input id="nl-url" type="url" placeholder="https://raw.githubusercontent.com/..."></div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="addBlocklist()">+ Adicionar URL</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Rastreamento Nativo (Nível do Sistema Operacional)</div>
+              <div class="card-sub">Bloqueie rastreadores embutidos no sistema que monitoram sites visitados, digitação e localização. Ao ativar, o bloqueio principal é imediato e a lista completa HaGeZi é baixada automaticamente.</div>
+            </div>
+          </div>
+          <div id="native-grid" class="svc-grid"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><div class="card-title">Sites Bloqueados Manualmente</div><div class="card-sub">Bloqueia o site e todos os seus subdomínios</div></div>
+              <span class="badge b-red" id="deny-count">0</span>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input id="add-deny-input" type="text" placeholder="Ex: siteindesejado.com" onkeydown="if(event.key==='Enter')addCustomRule('deny')">
+              <button class="btn btn-danger" onclick="addCustomRule('deny')">Bloquear</button>
+            </div>
+            <div id="deny-list" style="max-height:260px;overflow-y:auto"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><div class="card-title">Lista de Permissão (Whitelist)</div><div class="card-sub">Sempre libera o site, acima de qualquer lista ou filtro</div></div>
+              <span class="badge b-ok" id="allow-count">0</span>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input id="add-allow-input" type="text" placeholder="Ex: siteconfiavel.com" onkeydown="if(event.key==='Enter')addCustomRule('allow')">
+              <button class="btn btn-success" onclick="addCustomRule('allow')">Liberar</button>
+            </div>
+            <div id="allow-list" style="max-height:260px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: REGISTROS ==================== -->
+      <section id="tab-querylog" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Registros de Consultas &amp; Bloqueados</div>
+            <div class="page-sub">Acompanhe em tempo real cada acesso da casa e libere ou bloqueie com 1 clique</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="loadQueryLog()">Atualizar</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="subtabs">
+              <button id="st-all" class="subtab active" onclick="setLogView('all')">Todas Consultas</button>
+              <button id="st-blk" class="subtab" onclick="setLogView('blocked')">Todos os Bloqueados (<span id="blk-cnt-badge">0</span>)</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <select id="ql-reason" style="width:auto;padding:7px 10px" onchange="renderQueryLog()">
+                <option value="all">Todos os motivos</option>
+                <option value="1">Lista de Bloqueio</option>
+                <option value="6">Rastreamento Nativo</option>
+                <option value="7">Categoria</option>
+                <option value="3">App / Jogo</option>
+                <option value="9">Horário de Pausa</option>
+                <option value="8">YouTube Restrito / SafeSearch</option>
+                <option value="2">Manual</option>
+              </select>
+              <input id="ql-search" type="text" placeholder="Buscar domínio, aparelho ou IP..." style="width:220px;padding:7px 11px" oninput="renderQueryLog()">
+            </div>
+          </div>
+
+          <div class="table-wrap desktop-log-table">
+            <table>
+              <thead><tr><th>Horário</th><th>Status / Motivo</th><th>Domínio</th><th>Tipo</th><th>Aparelho / IP</th><th>Tempo</th><th>Ação</th></tr></thead>
+              <tbody id="ql-body"></tbody>
+            </table>
+          </div>
+          <div id="ql-mobile" class="log-cards-mobile"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: DISPOSITIVOS ==================== -->
+      <section id="tab-devices" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Dispositivos da Rede</div>
+            <div class="page-sub">Defina nomes, ícones e perfis de filtragem individuais (Padrão, Adultos, Infantil ou Livre)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="openDeviceModal('','',0,'default')">+ Adicionar Dispositivo</button>
+            <button class="btn btn-outline btn-sm" onclick="loadDashboard()">Atualizar</button>
+          </div>
+        </div>
+        <div id="devices-grid" class="dev-grid"></div>
+      </section>
+
+      <!-- ==================== TAB: CONFIGURAÇÕES ==================== -->
+      <section id="tab-settings" class="hidden">
+        <div class="page-head">
+          <div>
+            <div class="page-title">Configurações</div>
+            <div class="page-sub">DNS privado (DoH), DNS local &amp; Kubernetes, rede, retenção e guia de instalação</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px">
+          <div class="subtabs">
+            <button id="cs-dns" class="subtab active" onclick="setCfgSub('dns')">DNS &amp; Privacidade (DoH)</button>
+            <button id="cs-localdns" class="subtab" onclick="setCfgSub('localdns')">DNS Local &amp; K8s</button>
+            <button id="cs-net" class="subtab" onclick="setCfgSub('net')">Rede &amp; Hostname</button>
+            <button id="cs-data" class="subtab" onclick="setCfgSub('data')">Dados &amp; Retenção</button>
+            <button id="cs-sys" class="subtab" onclick="setCfgSub('sys')">Conta &amp; Sistema</button>
+            <button id="cs-guide" class="subtab" onclick="setCfgSub('guide')">Como Configurar</button>
+          </div>
+        </div>
+
+        <!-- Sub: DNS & DoH -->
+        <div id="cfg-dns" class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">DNS Privado sobre HTTPS (DoH)</div>
+              <div class="card-sub">Envia suas consultas DNS criptografadas para que sua operadora de internet não veja os sites acessados</div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Modo de Privacidade DNS</label>
+            <select id="set-upmode" onchange="toggleUpstreamModeUi()">
+              <option value="0">DNS sobre HTTPS (DoH) — Privado / Criptografado (Recomendado)</option>
+              <option value="1">DNS UDP Tradicional (Porta 53) — Sem criptografia</option>
+            </select>
+          </div>
+          <div id="doh-box">
+            <div class="field">
+              <label>Provedor DoH Pré-configurado</label>
+              <select onchange="applyDohPreset(this.value)">
+                <option value="">-- Escolher provedor --</option>
+                <option value="https://dns.adguard-dns.com/dns-query|https://dns.quad9.net/dns-query">AdGuard DNS DoH + Quad9 Backup (Padrão)</option>
+                <option value="https://dns.quad9.net/dns-query|https://cloudflare-dns.com/dns-query">Quad9 Security DoH (Anti-Malware) + Cloudflare</option>
+                <option value="https://cloudflare-dns.com/dns-query|https://dns.adguard-dns.com/dns-query">Cloudflare DoH (1.1.1.1) + AdGuard</option>
+                <option value="https://dns.google/dns-query|https://cloudflare-dns.com/dns-query">Google DoH + Cloudflare</option>
+                <option value="https://family.adguard-dns.com/dns-query|https://dns.quad9.net/dns-query">AdGuard Família DoH (Proteção Infantil)</option>
+              </select>
+            </div>
+            <div class="grid-2" style="margin-bottom:0">
+              <div class="field"><label>URL DoH Primária (Personalizável)</label><input id="set-doh1" type="url" placeholder="https://dns.adguard-dns.com/dns-query"></div>
+              <div class="field"><label>URL DoH Secundária (Backup)</label><input id="set-doh2" type="url" placeholder="https://dns.quad9.net/dns-query"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0">
+            <div><strong>Cache DNS em memória</strong><div class="card-sub">Responde domínios frequentes em menos de 1 ms</div></div>
+            <label class="switch"><input type="checkbox" id="set-cache"><span class="slider"></span></label>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0">
+            <div><strong>Bloquear anúncios também em IPv6</strong><div class="card-sub">Evita que celulares e PCs burlem o filtro via IPv6</div></div>
+            <label class="switch"><input type="checkbox" id="set-ipv6"><span class="slider"></span></label>
+          </div>
+
+          <details class="adv">
+            <summary>Opções Avançadas (Bootstrap DNS &amp; Modo de Resposta) &#9662;</summary>
+            <div class="grid-2" style="margin-bottom:10px">
+              <div class="field" style="margin:0"><label>DNS UDP / Bootstrap 1</label><input id="set-up1" type="text"><small>Usado pelo servidor para localizar o servidor DoH e listas externas</small></div>
+              <div class="field" style="margin:0"><label>DNS UDP / Bootstrap 2</label><input id="set-up2" type="text"></div>
+            </div>
+            <div class="field" style="margin:0">
+              <label>Resposta para domínios bloqueados</label>
+              <select id="set-bmode">
+                <option value="0">IP Nulo (0.0.0.0 / ::) — Padrão AdGuard (Mais rápido)</option>
+                <option value="1">NXDOMAIN (Domínio inexistente)</option>
+              </select>
+            </div>
+          </details>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn btn-primary" onclick="saveDnsSettings()">Salvar Configurações DNS</button>
+            <button class="btn btn-outline" onclick="clearDnsCache()">Limpar Cache DNS</button>
+          </div>
+        </div>
+
+        <!-- Sub: DNS Local & Kubernetes external-dns -->
+        <div id="cfg-localdns" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Registros DNS Locais (A, AAAA, CNAME, TXT)</div>
+                <div class="card-sub">Resolva domínios internos do seu homelab ou cluster Kubernetes instantaneamente na rede local (suporta wildcard <span class="mono">*.k8s.home.arpa</span>).</div>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="loadLocalDns()">Atualizar</button>
+            </div>
+            <div class="grid-4" style="gap:10px;margin-bottom:12px;align-items:end">
+              <div class="field" style="margin:0"><label>Domínio (FQDN)</label><input id="ld-name" type="text" placeholder="app.home.arpa"></div>
+              <div class="field" style="margin:0">
+                <label>Tipo</label>
+                <select id="ld-type">
+                  <option value="A">A (IPv4)</option>
+                  <option value="AAAA">AAAA (IPv6)</option>
+                  <option value="CNAME">CNAME (Alias)</option>
+                  <option value="TXT">TXT (Texto)</option>
+                </select>
+              </div>
+              <div class="field" style="margin:0"><label>Destino (IP / Host / TXT)</label><input id="ld-target" type="text" placeholder="192.168.1.50"></div>
+              <div class="field" style="margin:0"><label>TTL (seg)</label><input id="ld-ttl" type="number" value="300" min="10" max="86400"></div>
+            </div>
+            <div style="margin-bottom:16px">
+              <button class="btn btn-primary btn-sm" onclick="addLocalDnsRecord()">+ Salvar Registro Local</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Domínio</th><th>Tipo</th><th>Destino(s)</th><th>TTL</th><th>Origem</th><th>Ação</th></tr></thead>
+                <tbody id="ld-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Kubernetes external-dns (Webhook Provider v1)</div>
+                <div class="card-sub">API oficial <span class="mono">application/external.dns.webhook+json;version=1</span> para sincronizar Ingress, Services e Gateway API automaticamente no DNS local.</div>
+              </div>
+              <span id="k8s-wh-badge" class="badge b-ok">Webhook Ativo</span>
+            </div>
+            <div class="guide-step">
+              <h4>Endpoint do Webhook Provider</h4>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+                <span class="code-pill" id="k8s-wh-url">http://192.168.1.53:8888</span>
+                <span class="mono" style="font-size:12px;color:var(--muted)">GET / &bull; GET/POST /records &bull; POST /adjustendpoints &bull; GET /healthz</span>
+              </div>
+            </div>
+            <div class="field" style="max-width:540px">
+              <label>Filtro de Domínios do external-dns (opcional, separado por vírgula)</label>
+              <input id="k8s-wh-domains" type="text" placeholder="Ex: home.arpa, k8s.local (vazio = todos)">
+              <small>Restringe quais zonas o external-dns gerencia para não interferir em outros registros manuais.</small>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="saveWebhookConfig()">Salvar Filtro de Domínios</button>
+            <div class="guide-step" style="margin-top:14px;margin-bottom:0">
+              <h4>Argumentos para o Deployment do external-dns no Kubernetes</h4>
+              <pre id="k8s-wh-cmd" class="mono" style="white-space:pre-wrap;background:#182026;color:#fdba74;padding:12px;border-radius:10px;margin-top:8px;font-size:12px"></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Encaminhamento Condicional (Conditional Forwarding)</div>
+                <div class="card-sub">Encaminhe zonas internas específicas para outro servidor DNS (ex.: <span class="mono">ts.net</span> &rarr; Tailscale <span class="mono">100.100.100.100</span>, VPN corporativa ou PTR reverso do roteador).</div>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="loadForwarding()">Atualizar</button>
+            </div>
+            <div class="grid-3" style="gap:10px;margin-bottom:12px;align-items:end">
+              <div class="field" style="margin:0"><label>Zona / Domínio</label><input id="cf-dom" type="text" placeholder="Ex: ts.net ou 168.192.in-addr.arpa"></div>
+              <div class="field" style="margin:0"><label>Servidor DNS (IP ou IP:porta)</label><input id="cf-up" type="text" placeholder="Ex: 100.100.100.100 ou 192.168.1.1:53"></div>
+              <div><button class="btn btn-primary btn-sm" style="width:100%" onclick="addForwardingRule()">+ Adicionar Regra</button></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Zona / Domínio</th><th>Servidor DNS Destino</th><th>Ação</th></tr></thead>
+                <tbody id="cf-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub: Rede & Hostname -->
+        <div id="cfg-net" class="hidden">
+          <div class="card" style="max-width:660px">
+            <div class="card-head">
+              <div><div class="card-title">Rede Local &amp; Hostname</div><div class="card-sub">Identificação do servidor dns-block na sua rede local</div></div>
+            </div>
+            <div class="field">
+              <label>Nome local (Hostname)</label>
+              <input id="set-host" type="text" placeholder="dns-block">
+              <small>Resolvido automaticamente para o IP deste servidor em http://dns-block.local</small>
+            </div>
+            <div class="grid-2" style="gap:10px;margin-bottom:10px">
+              <div class="field" style="margin:0"><label>Identificador da Rede</label><input id="set-ssid" type="text" placeholder="Ex: Rede Local"></div>
+              <div class="field" style="margin:0"><label>Senha (opcional)</label><input id="set-wpass" type="password" placeholder="Vazio = manter atual"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <div><strong>IP Fixo de Referência</strong><div class="card-sub">Salva IP, Gateway e Máscara de referência na configuração</div></div>
+              <label class="switch"><input type="checkbox" id="set-static" onchange="toggleStaticFields('set-static','set-static-box')"><span class="slider"></span></label>
+            </div>
+            <div id="set-static-box" class="hidden">
+              <div class="grid-3" style="gap:8px;margin-bottom:12px">
+                <div class="field" style="margin:0"><label>IP Fixo</label><input id="set-ip" type="text"></div>
+                <div class="field" style="margin:0"><label>Gateway</label><input id="set-gw" type="text"></div>
+                <div class="field" style="margin:0"><label>Máscara</label><input id="set-sn" type="text"></div>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="confirmAction('Salvar rede e recarregar?','As configurações de rede e hostname serão aplicadas imediatamente.',saveNetworkSettings)">Salvar Configurações de Rede</button>
+          </div>
+        </div>
+
+        <!-- Sub: Dados & Retenção -->
+        <div id="cfg-data" class="card hidden">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Retenção de Dados &amp; Estatísticas</div>
+              <div class="card-sub">Escolha por quantos dias o servidor deve manter o histórico agregado de consultas e estatísticas em disco:</div>
+            </div>
+          </div>
+          <div class="field" style="max-width:340px">
+            <label>Período de Retenção</label>
+            <select id="set-retention">
+              <option value="1">24 horas (1 dia)</option>
+              <option value="7">7 dias (1 semana)</option>
+              <option value="14">14 dias (2 semanas)</option>
+              <option value="30">30 dias (1 mês)</option>
+              <option value="60">60 dias (2 meses)</option>
+              <option value="90">90 dias (3 meses)</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="saveRetention()">Salvar Retenção</button>
+            <button class="btn btn-danger" onclick="confirmAction('Zerar estatísticas?','Isso apagará contadores, gráficos e histórico de consultas.',resetStats)">Zerar Estatísticas</button>
+          </div>
+        </div>
+
+        <!-- Sub: Conta & Sistema -->
+        <div id="cfg-sys" class="hidden">
+          <div class="card">
+            <div class="card-head"><div class="card-title">Conta Administrador &amp; Sistema</div></div>
+            <div class="grid-2" style="max-width:580px;margin-bottom:14px">
+              <div class="field" style="margin:0"><label>Usuário Admin</label><input id="set-auser" type="text"></div>
+              <div class="field" style="margin:0"><label>Nova Senha (mín. 4 caracteres)</label><input id="set-apass" type="password" placeholder="Digite a nova senha"></div>
+            </div>
+            <button class="btn btn-primary" onclick="saveAccountSettings()">Atualizar Login</button>
+            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-outline" onclick="confirmAction('Recarregar serviços do dns-block?','Limpa o cache DNS e recarrega listas, regras e registros locais do disco.',rebootDevice)">Recarregar Serviços</button>
+              <button class="btn btn-danger" onclick="confirmAction('Reset de Fábrica?','ATENÇÃO: Apagará conta, registros locais, listas e todas as configurações!',factoryReset)">Reset de Fábrica</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Backup &amp; Restauração (1 Clique)</div>
+                  <div class="card-sub">Exporta ou importa configurações, listas, regras manuais, DNS local, encaminhamentos e perfis de dispositivos em um único arquivo JSON (sem senhas).</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <button class="btn btn-primary btn-sm" onclick="downloadBackup()">Baixar Backup (.json)</button>
+                <button class="btn btn-outline btn-sm" onclick="$('restore-file').click()">Restaurar Backup (.json)</button>
+                <input id="restore-file" type="file" accept=".json,application/json" class="hidden" onchange="handleRestoreFile(this)">
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Métricas Prometheus / Grafana</div>
+                  <div class="card-sub">Endpoint nativo compatível com Prometheus para monitorar QPS, taxa de bloqueio, latência, cache e <span class="mono">SERVFAIL</span>.</div>
+                </div>
+                <a href="/metrics" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none">Abrir /metrics</a>
+              </div>
+              <div class="guide-step" style="margin-bottom:0">
+                <h4>Exemplo de scrape_configs (prometheus.yml)</h4>
+                <pre id="prom-snippet" class="mono" style="white-space:pre-wrap;background:#182026;color:#fdba74;padding:10px;border-radius:8px;margin-top:6px;font-size:12px"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub: Como Configurar -->
+        <div id="cfg-guide" class="card hidden">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Como Ativar o dns-block na Sua Casa (Porta 53)</div>
+              <div class="card-sub">Basta apontar o DNS do roteador ou dos seus dispositivos para o IP abaixo</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="copyDnsIp()">Copiar IP: <span id="gd-ip-badge">...</span></button>
+          </div>
+          <div class="guide-step">
+            <h4>1. No Roteador (Recomendado — Protege toda a casa + PC no cabo de rede)</h4>
+            <p style="font-size:13.5px">Abra o painel do roteador &rarr; vá em <strong>DHCP / LAN / DNS</strong> &rarr; coloque <span class="code-pill gd-ip"></span> como <strong>DNS Primário</strong> e deixe o Secundário vazio (ou igual). Todos os aparelhos da casa passarão pelo dns-block automaticamente!</p>
+          </div>
+          <div class="guide-step">
+            <h4>2. Windows 10 / 11 (PC com Cabo de Rede ou Wi-Fi)</h4>
+            <p style="font-size:13.5px"><strong>Configurações &rarr; Rede e Internet &rarr; Ethernet (ou Wi-Fi) &rarr; Atribuição de servidor DNS &rarr; Editar &rarr; Manual &rarr; IPv4</strong>. Informe <span class="code-pill gd-ip"></span> e salve. Painel acessível em <span class="code-pill gd-url"></span> ou <span class="code-pill gd-mdns"></span>.</p>
+          </div>
+          <div class="guide-step">
+            <h4>3. Android (Celular / Tablet / TV Box)</h4>
+            <p style="font-size:13.5px"><strong>Configurações &rarr; Wi-Fi</strong> &rarr; engrenagem da rede &rarr; <strong>IP: Estático</strong> &rarr; altere apenas <strong>DNS 1</strong> para <span class="code-pill gd-ip"></span>.</p>
+          </div>
+          <div class="guide-step">
+            <h4>4. iPhone / iPad (iOS)</h4>
+            <p style="font-size:13.5px"><strong>Ajustes &rarr; Wi-Fi</strong> &rarr; ícone <strong>(i)</strong> &rarr; <strong>Configurar DNS &rarr; Manual</strong> &rarr; adicione <span class="code-pill gd-ip"></span>.</p>
+          </div>
+          <div class="guide-step">
+            <h4>5. Smart TVs (Samsung, LG, Roku, Android TV)</h4>
+            <p style="font-size:13.5px">Em <strong>Rede &rarr; Configurações de IP &rarr; DNS Manual</strong>, informe <span class="code-pill gd-ip"></span>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" id="bn-nav"></nav>
+</div>
+
+<!-- Modal: AdGuard Home Official Filter Catalog -->
+<div id="modal-catalog" class="modal-bg hidden" onclick="if(event.target===this)closeCatalogModal()">
+  <div class="modal-box wide">
+    <div class="modal-title">Catálogo Oficial de Listas (AdGuard Home)</div>
+    <div class="modal-sub">Escolha entre mais de 60 listas oficiais mantidas pelo AdGuard HostlistsRegistry e adicione às listas de bloqueio em 1 clique</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <input id="cat-search" type="text" placeholder="Buscar lista (ex: OISD, HaGeZi, StevenBlack, Malware, Brasil)..." style="flex:1;min-width:200px" oninput="renderCatalogItems()">
+      <select id="cat-tag" style="width:auto" onchange="renderCatalogItems()">
+        <option value="all">Todas categorias</option>
+        <option value="general">Geral (Anúncios)</option>
+        <option value="security">Segurança / Malware</option>
+        <option value="regional">Regional / Idiomas</option>
+        <option value="other">Outros</option>
+      </select>
+    </div>
+    <div id="cat-list" class="cat-list">
+      <div style="padding:24px;text-align:center;color:var(--muted)">Carregando catálogo oficial do AdGuard Home...</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeCatalogModal()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Rename Device, Pick Icon & Filtering Policy -->
+<div id="modal-device" class="modal-bg hidden" onclick="if(event.target===this)closeDeviceModal()">
+  <div class="modal-box">
+    <div class="modal-title" id="md-title">Editar Dispositivo</div>
+    <div class="modal-sub" id="md-ip-sub">IP: 192.168.1.x</div>
+    <div class="field" id="md-ip-field">
+      <label>Endereço IP do Dispositivo</label>
+      <input id="md-ip-input" type="text" placeholder="Ex: 192.168.1.40">
+    </div>
+    <div class="field">
+      <label>Nome do Aparelho</label>
+      <input id="md-name" type="text" placeholder="Ex: Galaxy A16, PC Escritório, TV Sala">
+    </div>
+    <div class="field">
+      <label>Perfil de Filtragem</label>
+      <select id="md-policy">
+        <option value="default">Padrão da Rede (segue regras globais)</option>
+        <option value="adblock_only">Adultos — Somente Anúncios (ignora Controle Parental)</option>
+        <option value="kids">Infantil — Restrito (força YouTube Estrito, SafeSearch e Categorias)</option>
+        <option value="bypass">Livre — Sem Filtro (pula anúncios e controle parental)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Tipo de Dispositivo (Ícone)</label>
+      <div class="icon-picker" id="md-icons"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeDeviceModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveDeviceModal()">Salvar Dispositivo</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Confirm Action -->
+<div id="modal-confirm" class="modal-bg hidden" onclick="if(event.target===this)closeConfirmModal()">
+  <div class="modal-box">
+    <div class="modal-title" id="mc-title">Confirmar ação</div>
+    <div class="modal-sub" id="mc-desc"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeConfirmModal()">Cancelar</button>
+      <button id="mc-ok" class="btn btn-primary">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const ICONS = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+  parental:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16c.8-1.8 2.1-2.5 3.5-2.5s2.7.7 3.5 2.5"/></svg>',
+  privacy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  logs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
+  devices:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+};
+
+const DEV_ICONS = [
+  {id:0, label:'Genérico', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M2 12h20"/></svg>'},
+  {id:1, label:'Celular', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>'},
+  {id:2, label:'Computador', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>'},
+  {id:3, label:'Smart TV', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>'},
+  {id:4, label:'Videogame', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>'},
+  {id:5, label:'Tablet', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>'}
+];
+
+const NAV_ITEMS = [
+  {id:'dashboard', label:'Início', short:'Início', icon:ICONS.home},
+  {id:'parental', label:'Controle Parental', short:'Parental', icon:ICONS.parental},
+  {id:'privacy', label:'Privacidade & Listas', short:'Listas', icon:ICONS.privacy},
+  {id:'querylog', label:'Registros', short:'Registros', icon:ICONS.logs},
+  {id:'devices', label:'Dispositivos', short:'Aparelhos', icon:ICONS.devices},
+  {id:'settings', label:'Configurações', short:'Ajustes', icon:ICONS.settings}
+];
+
+const NATIVE_TRACKERS = [
+  {bit:0, name:'Xiaomi (MIUI / HyperOS)', desc:'Telemetria e anúncios nativos da Xiaomi (HaGeZi)'},
+  {bit:1, name:'Samsung (Galaxy & TV)', desc:'Métricas, ACR e Samsung Ads (HaGeZi)'},
+  {bit:2, name:'Apple (iOS / macOS)', desc:'Métricas e rastreamento nativo Apple (HaGeZi)'},
+  {bit:3, name:'Windows & Office', desc:'Diagnóstico e telemetria Microsoft (HaGeZi)'},
+  {bit:4, name:'Smart TVs (LG / Roku)', desc:'Anúncios de tela inicial e ACR de TVs (HaGeZi)'},
+  {bit:5, name:'Android / Google', desc:'Coleta de logs, Firebase e adservice'},
+  {bit:6, name:'Huawei / Oppo / Vivo', desc:'Telemetria nativa de aparelhos Huawei/Oppo/Vivo'}
+];
+
+const CATEGORIES = [
+  {bit:0, name:'Pornografia', desc:'Bloqueia conteúdo adulto, sites de acompanhantes, pornhub.com e lista completa HaGeZi NSFW.'},
+  {bit:1, name:'Jogos de Azar', desc:'Bloqueia sites e apps de apostas e cassinos (Bet365, Betano, Blaze, .bet.br) + lista HaGeZi.'},
+  {bit:2, name:'Namoro', desc:'Bloqueia todos os sites e apps de namoro (Tinder, Bumble, Badoo, Happn, Grindr, etc.).'},
+  {bit:3, name:'Redes Sociais', desc:'Bloqueia as principais redes sociais (Facebook, Instagram, TikTok, X, Reddit, Kwai).'}
+];
+
+const APPS_GAMES = [
+  {bit:0, name:'TikTok', cat:'social', tag:'Rede'}, {bit:1, name:'Facebook', cat:'social', tag:'Rede'},
+  {bit:2, name:'Instagram', cat:'social', tag:'Rede'}, {bit:3, name:'Twitter / X', cat:'social', tag:'Rede'},
+  {bit:4, name:'YouTube', cat:'social', tag:'Vídeo'}, {bit:5, name:'WhatsApp', cat:'social', tag:'App'},
+  {bit:6, name:'Discord', cat:'social', tag:'App'}, {bit:7, name:'Twitch', cat:'social', tag:'Vídeo'},
+  {bit:8, name:'Netflix', cat:'social', tag:'Vídeo'}, {bit:9, name:'Reddit', cat:'social', tag:'Site'},
+  {bit:10, name:'Snapchat', cat:'social', tag:'App'}, {bit:11, name:'Telegram', cat:'social', tag:'App'},
+  {bit:12, name:'Roblox', cat:'game', tag:'Jogo'}, {bit:13, name:'Fortnite (Epic)', cat:'game', tag:'Jogo'},
+  {bit:14, name:'Minecraft', cat:'game', tag:'Jogo'}, {bit:15, name:'Free Fire', cat:'game', tag:'Jogo'},
+  {bit:16, name:'League of Legends', cat:'game', tag:'Jogo'}, {bit:17, name:'Steam', cat:'game', tag:'Jogo'},
+  {bit:18, name:'PlayStation Network', cat:'game', tag:'Jogo'}, {bit:19, name:'Xbox Live', cat:'game', tag:'Jogo'}
+];
+
+const FALLBACK_CATALOG = [
+  {name:'AdGuard DNS filter', description:'Lista principal oficial do AdGuard Home contra anúncios e rastreadores.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt', cat:'general'},
+  {name:'AdAway Default Blocklist', description:'Lista leve focada em anúncios mobile e web.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt', cat:'general'},
+  {name:'OISD Blocklist Small', description:'Lista otimizada e sem falsos positivos para dispositivos leves.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_5.txt', cat:'general'},
+  {name:"HaGeZi's Normal Blocklist", description:'Bloqueio equilibrado de anúncios, trackers e telemetria.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_34.txt', cat:'general'},
+  {name:"Steven Black's List", description:'Lista unificada clássica de adware e malware.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_33.txt', cat:'general'},
+  {name:'1Hosts (Lite)', description:'Lista enxuta e rápida contra anúncios e trackers.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_24.txt', cat:'general'},
+  {name:'AdGuard DNS Popup Hosts', description:'Bloqueia domínios de popups invasivos.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_59.txt', cat:'general'},
+  {name:'Malicious URL Blocklist (URLHaus)', description:'Bloqueio atualizado de malware e sites maliciosos.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_11.txt', cat:'security'},
+  {name:'Phishing Army', description:'Proteção contra sites de phishing e golpes.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_18.txt', cat:'security'},
+  {name:'HaGeZi Threat Intelligence Feeds', description:'Proteção avançada contra golpes, phishing e malware.', downloadUrl:'https://adguardteam.github.io/HostlistsRegistry/assets/filter_44.txt', cat:'security'}
+];
+
+let gState = {
+  ip:'', hostname:'dns-block',
+  dashData:null, chartMode:'24h',
+  queryLog:[], blockedLog:[], logView:'all',
+  rulesData:null, appFilter:'all',
+  currentTab:'dashboard', cfgSub:'dns',
+  syncTimer:null, dashTimer:null,
+  modalDevIp:'', modalDevIcon:0, confirmCb:null,
+  catalogCache:null, listUrls:new Set(), wasSyncing:false
+};
+
+function $(id){ return document.getElementById(id); }
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),3400);
+}
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtNum(n){ return Number(n||0).toLocaleString('pt-BR'); }
+function fmtBytes(b){
+  if(b<1024) return b+' B';
+  if(b<1048576) return (b/1024).toFixed(1)+' KB';
+  return (b/1048576).toFixed(2)+' MB';
+}
+function fmtUptime(s){
+  const d=Math.floor(s/86400), h=Math.floor((s%86400)/3600), m=Math.floor((s%3600)/60);
+  if(d>0) return `${d}d ${h}h ${m}m`;
+  if(h>0) return `${h}h ${m}m`;
+  return `${m}m ${s%60}s`;
+}
+function toggleStaticFields(chkId, boxId){ $(boxId).classList.toggle('hidden', !$(chkId).checked); }
+function toggleUpstreamModeUi(){ $('doh-box').classList.toggle('hidden', $('set-upmode').value !== '0'); }
+function showFloatSync(){}
+function dismissFloatSync(){}
+
+function copyDnsIp(){
+  const ip = gState.ip || '192.168.1.53';
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ip).then(()=>toast('IP DNS copiado: '+ip)).catch(()=>fallbackCopy(ip));
+  } else fallbackCopy(ip);
+}
+function fallbackCopy(txt){
+  const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta);
+  ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+  toast('IP DNS copiado: '+txt);
+}
+
+// Always include CSRF custom header on all API requests
+async function api(url, opts={}){
+  const headers = Object.assign({'X-Requested-With':'dns-block'}, opts.headers || {});
+  const res = await fetch(url, Object.assign({}, opts, {headers}));
+  const txt = await res.text();
+  let data = {};
+  try{ data = JSON.parse(txt); }catch(e){ data = {ok:false, error:txt}; }
+  if(res.status === 401){ showLogin(); throw new Error('unauthorized'); }
+  return data;
+}
+
+// ==================== INIT NAV & SELECTS ====================
+function initChrome(){
+  $('sb-nav').innerHTML = NAV_ITEMS.map(n=>`<button class="sb-item" data-tab="${n.id}" onclick="switchTab('${n.id}')">${n.icon}<span>${n.label}</span></button>`).join('');
+  $('bn-nav').innerHTML = NAV_ITEMS.map(n=>`<button class="bn-item" data-tab="${n.id}" onclick="switchTab('${n.id}')">${n.icon}<span>${n.short}</span></button>`).join('');
+  let hOpts = '';
+  for(let h=0;h<24;h++) hOpts += `<option value="${h}">${String(h).padStart(2,'0')}:00</option>`;
+  $('par-bed-start').innerHTML = hOpts;
+  $('par-bed-end').innerHTML = hOpts;
+}
+
+// ==================== BOOT / ROUTING ====================
+async function boot(){
+  initChrome();
+  try{
+    const st = await api('/api/status');
+    gState.ip = st.ip || '';
+    gState.hostname = st.hostname || 'dns-block';
+    if(!st.accountCreated){ showSetup(1); }
+    else if(!st.wifiConfigured){ if(!st.authenticated) showLogin(); else showSetup(2); }
+    else if(!st.authenticated){ showLogin(); }
+    else { showApp(); }
+  }catch(e){
+    if(e.message !== 'unauthorized') toast('Erro ao conectar ao dns-block');
+  }
+}
+
+function showSetup(step){
+  $('view-setup').classList.remove('hidden'); $('view-login').classList.add('hidden'); $('view-app').classList.add('hidden');
+  setSetupStep(step);
+}
+function setSetupStep(step){
+  [1,2,3].forEach(i=>{
+    $('setup-step-'+i).classList.toggle('hidden', i!==step);
+    const p=$('stp-'+i); p.classList.remove('active','done');
+    if(i<step) p.classList.add('done'); else if(i===step) p.classList.add('active');
+  });
+  if(step===2) scanWifi('setup-wifi-list','sw-ssid');
+}
+function showLogin(){
+  if(gState.dashTimer){ clearInterval(gState.dashTimer); gState.dashTimer=null; }
+  if(gState.syncTimer){ clearTimeout(gState.syncTimer); gState.syncTimer=null; }
+  $('view-setup').classList.add('hidden'); $('view-login').classList.remove('hidden'); $('view-app').classList.add('hidden');
+  $('lg-user').focus();
+}
+function showApp(){
+  $('view-setup').classList.add('hidden'); $('view-login').classList.add('hidden'); $('view-app').classList.remove('hidden');
+  switchTab('dashboard');
+  pollSyncStatus();
+  if(!gState.dashTimer) gState.dashTimer = setInterval(()=>{
+    if(gState.wasSyncing) return;
+    if(gState.currentTab==='dashboard' || gState.currentTab==='devices') loadDashboard();
+    else if(gState.currentTab==='querylog') loadQueryLog();
+  }, 6000);
+}
+
+// ==================== SETUP WIZARD & AUTH ====================
+async function submitSetupAccount(){
+  const u=$('su-user').value.trim(), p=$('su-pass').value, p2=$('su-pass2').value;
+  const err=$('su-err'); err.classList.add('hidden');
+  if(u.length<3){ err.textContent='Usuário precisa ter pelo menos 3 caracteres.'; err.classList.remove('hidden'); return; }
+  if(p.length<4){ err.textContent='Senha precisa ter pelo menos 4 caracteres.'; err.classList.remove('hidden'); return; }
+  if(p!==p2){ err.textContent='As senhas não coincidem.'; err.classList.remove('hidden'); return; }
+  const r = await api('/api/setup/account',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`user=${encodeURIComponent(u)}&pass=${encodeURIComponent(p)}`});
+  if(r.ok) setSetupStep(2);
+  else { err.textContent=r.error||'Erro ao criar conta'; err.classList.remove('hidden'); }
+}
+
+async function scanWifi(listId, inputId){
+  const box=$(listId); box.classList.remove('hidden');
+  box.innerHTML='<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px">Buscando redes...</div>';
+  try{
+    const r = await api('/api/wifi/scan');
+    if(!r.networks || !r.networks.length){ box.innerHTML='<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px">Nenhuma rede encontrada.</div>'; return; }
+    box.innerHTML = '';
+    r.networks.forEach(n=>{
+      const q = n.rssi>-55?4:n.rssi>-68?3:n.rssi>-78?2:1;
+      const bars = [1,2,3,4].map(i=>`<span class="${i<=q?'on':''}" style="height:${i*3+2}px"></span>`).join('');
+      const div = document.createElement('div');
+      div.className = 'wifi-item';
+      div.innerHTML = `<span>${esc(n.ssid)}</span><span class="wifi-meta">${n.open?'Aberta':'Protegida'} <span class="sig-bars">${bars}</span></span>`;
+      div.onclick = ()=>{
+        box.querySelectorAll('.wifi-item').forEach(x=>x.classList.remove('selected'));
+        div.classList.add('selected');
+        $(inputId).value = n.ssid;
+      };
+      box.appendChild(div);
+    });
+  }catch(e){ box.innerHTML='<div style="padding:18px;text-align:center;color:var(--danger);font-size:13px">Erro ao escanear</div>'; }
+}
+
+async function submitSetupWifi(){
+  const ssid=$('sw-ssid').value.trim(), pass=$('sw-pass').value;
+  const err=$('sw-err'); err.classList.add('hidden');
+  if(!ssid){ err.textContent='Informe um nome para a rede.'; err.classList.remove('hidden'); return; }
+  const btn=$('btn-connect-wifi'); btn.disabled=true; btn.textContent='Salvando configuração...';
+  const params = new URLSearchParams({
+    ssid, pass, useStatic:$('sw-static').checked?'1':'0',
+    ip:$('sw-ip').value.trim(), gw:$('sw-gw').value.trim(), sn:$('sw-sn').value.trim()
+  });
+  try{
+    const r = await api('/api/setup/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:params.toString()});
+    if(r.ok && r.ip){
+      $('done-ip').textContent = r.ip;
+      $('done-mdns').textContent = 'http://'+(r.hostname||'dns-block')+'.local';
+      setSetupStep(3);
+    } else {
+      err.textContent = r.error || 'Não foi possível salvar a configuração de rede.';
+      err.classList.remove('hidden');
+    }
+  }catch(e){ err.textContent='Falha na comunicação com o servidor dns-block.'; err.classList.remove('hidden'); }
+  btn.disabled=false; btn.textContent='Salvar Rede e Continuar';
+}
+
+async function finishSetup(){
+  await api('/api/setup/finish',{method:'POST'});
+  const ip = $('done-ip').textContent;
+  const port = window.location.port ? (':'+window.location.port) : '';
+  toast('dns-block ativado! Redirecionando...');
+  setTimeout(()=>{ window.location.href = window.location.protocol+'//'+ip+port+'/'; }, 2500);
+}
+
+async function submitLogin(){
+  const u=$('lg-user').value.trim(), p=$('lg-pass').value;
+  const err=$('lg-err'); err.classList.add('hidden');
+  const r = await api('/api/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`user=${encodeURIComponent(u)}&pass=${encodeURIComponent(p)}`});
+  if(r.ok) boot();
+  else { err.textContent=r.error||'Usuário ou senha incorretos'; err.classList.remove('hidden'); }
+}
+async function logout(){ await api('/api/logout',{method:'POST'}); showLogin(); }
+
+// ==================== NAVIGATION ====================
+function switchTab(tab){
+  gState.currentTab = tab;
+  document.querySelectorAll('[data-tab]').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
+  ['dashboard','parental','privacy','querylog','devices','settings'].forEach(id=>{
+    $('tab-'+id).classList.toggle('hidden', id!==tab);
+  });
+  if(tab==='dashboard' || tab==='devices') loadDashboard();
+  if(tab==='parental') loadRules();
+  if(tab==='privacy'){ loadLists(); loadRules(); }
+  if(tab==='querylog') loadQueryLog();
+  if(tab==='settings'){
+    loadSettings(); updateGuideIps();
+    if(gState.cfgSub==='localdns'){ loadLocalDns(); loadForwarding(); }
+    if(gState.cfgSub==='sys') updatePromSnippet();
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function setCfgSub(sub){
+  gState.cfgSub = sub;
+  ['dns','localdns','net','data','sys','guide'].forEach(s=>{
+    $('cs-'+s).classList.toggle('active', s===sub);
+    $('cfg-'+s).classList.toggle('hidden', s!==sub);
+  });
+  if(sub==='localdns'){ loadLocalDns(); loadForwarding(); }
+  if(sub==='sys') updatePromSnippet();
+  if(sub==='guide') updateGuideIps();
+}
+
+// ==================== DASHBOARD & DEVICES ====================
+async function loadDashboard(){
+  try{
+    const d = await api('/api/dashboard');
+    gState.dashData = d;
+    gState.ip = d.ip; gState.hostname = d.hostname;
+    $('sb-ip').textContent = d.ip;
+    $('mb-ip').textContent = d.ip;
+    $('prot-select').value = d.protectionMode || 'on';
+
+    const isDoh = (d.upstreamMode === 0);
+    $('sb-doh-badge').textContent = isDoh ? 'DoH Privado' : 'DNS UDP';
+    $('sb-doh-badge').className = 'badge ' + (isDoh ? 'b-ok' : 'b-warn');
+
+    const hc = $('hero-card');
+    hc.classList.remove('paused','off');
+    const devCnt = (d.topClients||[]).length;
+    if(!d.protectionActive){
+      if(d.protectionMode === 'off'){
+        hc.classList.add('off');
+        $('hero-title').textContent = 'Filtro desativado (Internet livre)';
+        $('hero-sub').textContent = 'O DNS continua funcionando normalmente sem bloquear anúncios';
+      } else {
+        hc.classList.add('paused');
+        const mins = Math.max(1, Math.ceil((d.pauseRemainingSec||0)/60));
+        $('hero-title').textContent = `Filtro pausado (${mins} min restantes)`;
+        $('hero-sub').textContent = 'Sua internet continua funcionando normalmente — o bloqueio volta sozinho ao fim do tempo';
+      }
+    } else {
+      $('hero-title').textContent = 'Sua casa está protegida';
+      $('hero-sub').textContent = `${fmtNum(d.blockedQueries)} anúncios e ameaças bloqueados em ${devCnt} ${devCnt===1?'dispositivo':'dispositivos'} ativos`;
+    }
+
+    let pills = `<span class="badge ${isDoh?'b-ok':'b-warn'}">${isDoh?'DoH Criptografado':'Modo DNS UDP'}</span>`;
+    if(d.youtubeRestrict===2) pills += `<span class="badge b-green">YouTube Restrito: Estrito</span>`;
+    else if(d.youtubeRestrict===1) pills += `<span class="badge b-green">YouTube Restrito: Moderado</span>`;
+    if(d.safeSearch) pills += `<span class="badge b-green">SafeSearch Ativo</span>`;
+    if(d.bedtimeActive) pills += `<span class="badge b-purple">Horário de Pausa Ativo</span>`;
+    $('hero-pills').innerHTML = pills;
+
+    $('k-total').textContent = fmtNum(d.totalQueries);
+    $('k-ret').textContent = `Retenção: ${d.retentionDays||30} dias`;
+    $('k-blocked').textContent = fmtNum(d.blockedQueries);
+    $('k-pct').textContent = Number(d.blockedPct||0).toFixed(1)+'%';
+    $('k-lat').textContent = Number(d.avgLatencyMs||0).toFixed(1)+' ms';
+    $('k-cache').textContent = Number(d.cacheHitPct||0).toFixed(1)+'%';
+    $('k-domains').textContent = fmtNum(d.totalDomains||0);
+    const lCnt = d.activeLists || 0;
+    const locCnt = d.localRecords || 0;
+    $('k-ratio').textContent = locCnt > 0
+      ? `${lCnt} ${lCnt===1?'lista':'listas'} • ${locCnt} DNS ${locCnt===1?'local':'locais'}`
+      : `${lCnt} ${lCnt===1?'lista ativa':'listas ativas'}${d.listBytes > 0 ? ' • ' + fmtBytes(d.listBytes) : ''}`;
+
+    renderChart();
+    renderTopList('top-blocked', d.topBlocked||[], true);
+    renderTopList('top-queried', d.topQueried||[], false);
+    renderDevices(d.topClients||[]);
+    updateGuideIps();
+  }catch(e){}
+}
+
+function setChartMode(m){
+  gState.chartMode = m;
+  $('ch-24h').classList.toggle('active', m==='24h');
+  $('ch-days').classList.toggle('active', m==='days');
+  renderChart();
+}
+
+function renderChart(){
+  const d = gState.dashData; if(!d) return;
+  const box = $('chart-main'), axis = $('chart-axis');
+  if(gState.chartMode === '24h'){
+    const al = d.hourlyAllowed||[], bl = d.hourlyBlocked||[];
+    let maxV = 1;
+    for(let i=0;i<24;i++){ const t=(al[i]||0)+(bl[i]||0); if(t>maxV) maxV=t; }
+    let html='';
+    for(let i=0;i<24;i++){
+      const a=al[i]||0, b=bl[i]||0;
+      const hA = Math.round((a/maxV)*150), hB = Math.round((b/maxV)*150);
+      html += `<div class="bar-col">
+        <div class="bar-tip">${a+b} consultas (${b} bloq.)</div>
+        ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
+        ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+      </div>`;
+    }
+    box.innerHTML = html;
+    axis.innerHTML = '<span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>Agora</span>';
+  } else {
+    const days = d.dailyHistory||[];
+    if(!days.length){
+      box.innerHTML = '<div style="margin:auto;color:var(--muted);font-size:13px">Sem histórico diário suficiente ainda</div>';
+      axis.innerHTML = '<span>Início</span><span>Hoje</span>';
+      return;
+    }
+    let maxV = 1;
+    days.forEach(x=>{ if((x.a+x.b)>maxV) maxV=x.a+x.b; });
+    box.innerHTML = days.map(x=>{
+      const hA = Math.round((x.a/maxV)*150), hB = Math.round((x.b/maxV)*150);
+      const dt = x.d > 15000 ? new Date(x.d*86400*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ('Dia '+x.d);
+      return `<div class="bar-col">
+        <div class="bar-tip">${dt}: ${x.a+x.b} (${x.b} bloq.)</div>
+        ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
+        ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+      </div>`;
+    }).join('');
+    axis.innerHTML = `<span>Retenção: últimos ${d.retentionDays||30} dias</span><span>Hoje</span>`;
+  }
+}
+
+function renderTopList(elId, arr, isRed){
+  const el=$(elId);
+  if(!arr.length){ el.innerHTML='<div class="card-sub">Nenhuma atividade registrada ainda...</div>'; return; }
+  const maxC = Math.max(1, arr[0].count);
+  el.innerHTML = arr.map(x=>`<div class="rank-row">
+    <div class="rank-head"><span class="rank-name mono" title="${esc(x.name)}">${esc(x.name)}</span><span>${fmtNum(x.count)}</span></div>
+    <div class="rank-track"><div class="rank-fill ${isRed?'red':''}" style="width:${Math.round(x.count*100/maxC)}%"></div></div>
+  </div>`).join('');
+}
+
+function policyBadge(pol){
+  if(pol==='kids') return '<span class="badge b-purple">Infantil (Restrito)</span>';
+  if(pol==='adblock_only') return '<span class="badge b-ok">Adultos (Só Anúncios)</span>';
+  if(pol==='bypass') return '<span class="badge b-warn">Livre (Sem Filtro)</span>';
+  return '<span class="badge b-green">Padrão</span>';
+}
+
+function renderDevices(arr){
+  const grid = $('devices-grid');
+  grid.innerHTML = '';
+  if(!arr.length){
+    grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Nenhum aparelho enviou consultas DNS ainda. Aponte o DNS do roteador ou do seu celular/PC para <strong>'+esc(gState.ip)+'</strong>, ou clique em <strong>+ Adicionar Dispositivo</strong>.</div>';
+    return;
+  }
+  arr.forEach(c=>{
+    const ico = (DEV_ICONS[c.icon] || DEV_ICONS[0]).svg;
+    const pct = c.count ? ((c.blocked*100)/c.count).toFixed(1) : '0.0';
+    const pol = c.policy || 'default';
+    const card = document.createElement('div');
+    card.className = 'dev-card';
+    card.innerHTML = `<div class="dev-top">
+      <div style="display:flex;align-items:center;gap:11px;min-width:0">
+        <div class="dev-ico">${ico}</div>
+        <div style="min-width:0">
+          <div style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name || 'Dispositivo sem nome')}</div>
+          <div class="mono" style="color:var(--muted);font-size:12px">${esc(c.ip)}</div>
+        </div>
+      </div>
+      <button class="btn btn-outline btn-sm">Editar</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      ${policyBadge(pol)}
+      <span style="font-size:12px;color:var(--muted)"><strong>${fmtNum(c.count)}</strong> consultas &bull; <span style="color:var(--danger)"><strong>${fmtNum(c.blocked)}</strong> bloq. (${pct}%)</span></span>
+    </div>
+    <div class="rank-track"><div class="rank-fill red" style="width:${Math.min(100,Math.round(Number(pct)))}%"></div></div>`;
+    card.querySelector('button').onclick = ()=>openDeviceModal(c.ip, c.name||'', c.icon||0, pol);
+    grid.appendChild(card);
+  });
+}
+
+async function changeProtectionMode(val){
+  const r = await api('/api/protection',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+val});
+  if(r.ok){
+    toast(val==='on' ? 'Proteção reativada!' : 'Filtro pausado (internet continua ativa)');
+    loadDashboard();
+  }
+}
+
+// ==================== ADGUARD HOME OFFICIAL FILTER CATALOG ====================
+async function openAdguardCatalog(){
+  $('modal-catalog').classList.remove('hidden');
+  if(!gState.catalogCache){
+    $('cat-list').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted)">Carregando catálogo oficial do AdGuard Home (66+ listas)...</div>';
+    try{
+      const res = await fetch('https://adguardteam.github.io/HostlistsRegistry/assets/filters.json');
+      const data = await res.json();
+      const tagMap = {};
+      (data.tags||[]).forEach(t=>{ tagMap[t.tagId] = t.keyword || ''; });
+      gState.catalogCache = (data.filters||[]).map(f=>{
+        let cat = 'other';
+        const kws = (f.tags||[]).map(id=>tagMap[id]||'');
+        if(kws.includes('purpose:general')) cat = 'general';
+        else if(kws.includes('purpose:security')) cat = 'security';
+        else if(kws.includes('purpose:regional') || kws.some(k=>k.startsWith('lang:'))) cat = 'regional';
+        return { name:f.name, description:f.description||'', downloadUrl:f.downloadUrl, cat };
+      });
+    }catch(e){
+      gState.catalogCache = FALLBACK_CATALOG;
+    }
+  }
+  renderCatalogItems();
+}
+function closeCatalogModal(){ $('modal-catalog').classList.add('hidden'); }
+function renderCatalogItems(){
+  const list = gState.catalogCache || FALLBACK_CATALOG;
+  const q = ($('cat-search').value||'').toLowerCase();
+  const c = $('cat-tag').value;
+  const filtered = list.filter(x=>{
+    if(c !== 'all' && x.cat !== c) return false;
+    if(q && !x.name.toLowerCase().includes(q) && !x.description.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const box = $('cat-list');
+  box.innerHTML = '';
+  if(!filtered.length){
+    box.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted)">Nenhuma lista encontrada com esse filtro.</div>';
+    return;
+  }
+  filtered.slice(0, 60).forEach(item=>{
+    const added = gState.listUrls && gState.listUrls.has(item.downloadUrl);
+    const row = document.createElement('div');
+    row.className = 'cat-item';
+    row.innerHTML = `<div style="min-width:0;flex:1">
+      <div style="font-weight:700;font-size:14px">${esc(item.name)}</div>
+      <div class="card-sub" style="font-size:12px">${esc(item.description)}</div>
+    </div>
+    <button class="btn ${added?'btn-outline':'btn-primary'} btn-sm" ${added?'disabled':''}>${added?'Já adicionada':'+ Adicionar'}</button>`;
+    if(!added){
+      row.querySelector('button').onclick = async (ev)=>{
+        const btn = ev.currentTarget;
+        btn.disabled = true; btn.textContent = 'Adicionando...';
+        const r = await api('/api/lists/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`name=${encodeURIComponent(item.name.slice(0,38))}&url=${encodeURIComponent(item.downloadUrl)}`});
+        if(r.ok){
+          gState.listUrls.add(item.downloadUrl);
+          btn.className='btn btn-outline btn-sm';
+          btn.textContent='Já adicionada';
+          toast('Lista adicionada!');
+          pollSyncStatus();
+          loadLists();
+        }
+        else { btn.disabled=false; btn.textContent='+ Adicionar'; toast(r.error||'Limite de listas atingido'); }
+      };
+    }
+    box.appendChild(row);
+  });
+}
+
+// ==================== CUSTOM MODALS ====================
+function openDeviceModal(ip, name, icon, policy){
+  gState.modalDevIp = ip || ''; gState.modalDevIcon = icon || 0;
+  const isNew = !ip;
+  $('md-title').textContent = isNew ? 'Adicionar Dispositivo' : 'Editar Dispositivo';
+  $('md-ip-sub').textContent = isNew ? 'Informe o IP fixo do aparelho na rede local' : ('Endereço IP: ' + ip);
+  $('md-ip-field').classList.toggle('hidden', !isNew);
+  $('md-ip-input').value = ip || '';
+  $('md-name').value = name || '';
+  $('md-policy').value = policy || 'default';
+  renderIconPicker();
+  $('modal-device').classList.remove('hidden');
+  setTimeout(()=>(isNew ? $('md-ip-input') : $('md-name')).focus(), 50);
+}
+function closeDeviceModal(){ $('modal-device').classList.add('hidden'); }
+function renderIconPicker(){
+  $('md-icons').innerHTML = DEV_ICONS.map(ic=>`<button type="button" class="ipick ${ic.id===gState.modalDevIcon?'active':''}" onclick="pickDevIcon(${ic.id})">${ic.svg}<span>${ic.label}</span></button>`).join('');
+}
+function pickDevIcon(id){ gState.modalDevIcon = id; renderIconPicker(); }
+async function saveDeviceModal(){
+  const ip = gState.modalDevIp || $('md-ip-input').value.trim();
+  const nm = $('md-name').value.trim();
+  const pol = $('md-policy').value || 'default';
+  if(!ip){ toast('Informe um endereço IP válido'); return; }
+  const p = new URLSearchParams({ip, name:nm, icon:String(gState.modalDevIcon), policy:pol});
+  const r = await api('/api/clients/rename',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok){ closeDeviceModal(); toast('Dispositivo atualizado!'); loadDashboard(); if(gState.currentTab==='querylog') loadQueryLog(); }
+  else toast(r.error||'IP inválido');
+}
+
+function confirmAction(title, desc, cb){
+  $('mc-title').textContent = title;
+  $('mc-desc').textContent = desc;
+  gState.confirmCb = cb;
+  $('mc-ok').onclick = ()=>{ closeConfirmModal(); if(gState.confirmCb) gState.confirmCb(); };
+  $('modal-confirm').classList.remove('hidden');
+}
+function closeConfirmModal(){ $('modal-confirm').classList.add('hidden'); }
+
+// ==================== CONTROLE PARENTAL & REGRAS ====================
+async function loadRules(){
+  const d = await api('/api/rules');
+  gState.rulesData = d;
+
+  [0,1,2].forEach(i=>{ const el=$('yt-opt-'+i); if(el) el.classList.toggle('active', (d.youtubeRestrict||0)===i); });
+  if($('par-safesearch')) $('par-safesearch').checked = !!d.safeSearch;
+  if($('par-bed-en')) $('par-bed-en').checked = !!d.bedtimeEnabled;
+  if($('par-bed-start')) $('par-bed-start').value = String(d.bedtimeStart ?? 22);
+  if($('par-bed-end')) $('par-bed-end').value = String(d.bedtimeEnd ?? 7);
+
+  const nMask = d.nativeMask || 0;
+  $('native-grid').innerHTML = NATIVE_TRACKERS.map(t=>{
+    const on = (nMask & (1<<t.bit)) !== 0;
+    return `<div class="svc-card ${on?'privacy':''}">
+      <div><div style="font-weight:700;font-size:13.5px">${t.name}</div><div class="card-sub" style="font-size:11.5px">${t.desc}</div></div>
+      <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('native',${t.bit},this.checked,true)"><span class="slider"></span></label>
+    </div>`;
+  }).join('');
+
+  const cMask = d.categoriesMask || 0;
+  $('cat-grid').innerHTML = CATEGORIES.map(c=>{
+    const on = (cMask & (1<<c.bit)) !== 0;
+    return `<div class="svc-card ${on?'blocked':''}">
+      <div><div style="font-weight:700;font-size:14px">${c.name}</div><div class="card-sub" style="font-size:11.5px">${c.desc}</div></div>
+      <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('category',${c.bit},this.checked,${c.bit<3})"><span class="slider"></span></label>
+    </div>`;
+  }).join('');
+
+  renderAppsGrid();
+  renderRuleList('deny-list','deny-count', d.deny||[], 'deny');
+  renderRuleList('allow-list','allow-count', d.allow||[], 'allow');
+}
+
+function setAppFilter(f){
+  gState.appFilter = f;
+  ['all','social','game'].forEach(k=>$('af-'+k).classList.toggle('active', k===f));
+  renderAppsGrid();
+}
+
+function renderAppsGrid(){
+  if(!gState.rulesData) return;
+  const aMask = gState.rulesData.appsMask || 0;
+  const q = ($('app-search').value||'').toLowerCase();
+  const list = APPS_GAMES.filter(a=>{
+    if(gState.appFilter !== 'all' && a.cat !== gState.appFilter) return false;
+    if(q && !a.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $('apps-grid').innerHTML = list.map(a=>{
+    const on = ((aMask >>> a.bit) & 1) !== 0;
+    return `<div class="svc-card ${on?'blocked':''}">
+      <div><div style="font-weight:700;font-size:14px">${a.name}</div><span class="badge b-green">${a.tag}</span></div>
+      <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('app',${a.bit},this.checked,false)"><span class="slider"></span></label>
+    </div>`;
+  }).join('');
+}
+
+async function setYoutubeMode(m){
+  const r = await api('/api/parental',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ytMode='+m});
+  if(r.ok){ toast('Modo Restrito do YouTube atualizado!'); loadRules(); }
+}
+
+async function saveParentalExtras(){
+  const p = new URLSearchParams({
+    safeSearch: $('par-safesearch').checked ? '1' : '0',
+    bedEnabled: $('par-bed-en').checked ? '1' : '0',
+    bedStart: $('par-bed-start').value,
+    bedEnd: $('par-bed-end').value
+  });
+  const r = await api('/api/parental',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok) toast('Controle Parental salvo!');
+}
+
+async function toggleMask(group, bit, en, hasGithubList){
+  await api('/api/filters/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`group=${group}&bit=${bit}&enabled=${en?1:0}`});
+  toast(en ? 'Bloqueio ativado imediatamente!' : 'Bloqueio desativado');
+  if(hasGithubList) pollSyncStatus();
+  loadRules();
+}
+
+function renderRuleList(elId, cntId, arr, type){
+  $(cntId).textContent = arr.length;
+  const el=$(elId); el.innerHTML = '';
+  if(!arr.length){ el.innerHTML='<div class="card-sub">Nenhum domínio cadastrado.</div>'; return; }
+  arr.forEach(dom=>{
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border)';
+    row.innerHTML = `<span class="mono">${esc(dom)}</span><button class="btn btn-ghost btn-sm">Remover</button>`;
+    row.querySelector('button').onclick = ()=>removeCustomRule(type, dom);
+    el.appendChild(row);
+  });
+}
+async function addCustomRule(type){
+  const inp = $(type==='deny'?'add-deny-input':'add-allow-input');
+  const dom = inp.value.trim(); if(!dom) return;
+  const r = await api('/api/rules/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`type=${type}&domain=${encodeURIComponent(dom)}`});
+  if(r.ok){ inp.value=''; toast('Regra aplicada!'); loadRules(); }
+  else toast(r.error||'Domínio inválido');
+}
+async function removeCustomRule(type, dom){
+  await api('/api/rules/remove',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`type=${type}&domain=${encodeURIComponent(dom)}`});
+  toast('Regra removida'); loadRules();
+}
+
+// ==================== BLOCKLISTS SYNC ====================
+async function loadLists(){
+  const d = await api('/api/lists');
+  gState.listUrls = new Set((d.lists||[]).map(l=>l.url));
+  $('hl-total').textContent = fmtNum(d.totalDomains||0);
+  $('hl-size').textContent = fmtBytes(d.listBytes||0);
+  $('hl-disk').textContent = `${fmtBytes(d.fsFree||0)} livres de ${fmtBytes(d.fsTotal||0)}`;
+  $('sync-schedule').value = String(d.autoUpdateMode||0);
+
+  const tb = $('lists-body'); tb.innerHTML = '';
+  (d.lists||[]).forEach((l,i)=>{
+    let st = '<span class="badge b-green">Aguardando</span>';
+    if(!l.enabled) st = '<span class="badge" style="background:#f3f4f6;color:#6b7280">Inativa</span>';
+    else if(l.httpCode === 200 || l.count > 0) st = '<span class="badge b-ok">OK</span>';
+    else if(l.httpCode !== 0) st = `<span class="badge b-red">Erro ${l.httpCode}</span>`;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><label class="switch"><input type="checkbox" ${l.enabled?'checked':''}><span class="slider"></span></label></td>
+      <td style="font-weight:700">${esc(l.name)}</td>
+      <td class="mono" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.url)}">${esc(l.url)}</td>
+      <td><span class="badge b-green">${fmtNum(l.count)}</span></td>
+      <td>${st}</td>
+      <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
+    tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
+    tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>deleteList(i));
+    tb.appendChild(tr);
+  });
+}
+async function toggleList(idx, en){
+  await api('/api/lists/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}&enabled=${en?1:0}`});
+  toast(en ? 'Lista ativada!' : 'Lista desativada');
+  pollSyncStatus();
+  loadLists();
+}
+async function addBlocklist(){
+  const name=$('nl-name').value.trim(), url=$('nl-url').value.trim();
+  if(!name||!url){ toast('Preencha nome e URL da lista'); return; }
+  const r = await api('/api/lists/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`name=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`});
+  if(r.ok){ $('nl-name').value=''; $('nl-url').value=''; toast('Lista adicionada!'); pollSyncStatus(); loadLists(); }
+  else toast(r.error||'Erro ao adicionar');
+}
+async function deleteList(idx){
+  await api('/api/lists/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}`});
+  toast('Lista removida'); pollSyncStatus(); loadLists();
+}
+async function saveSyncSchedule(){
+  await api('/api/lists/schedule',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+$('sync-schedule').value});
+  toast('Agendamento salvo');
+}
+async function triggerSyncNow(){
+  await api('/api/sync/start',{method:'POST'});
+  pollSyncStatus();
+}
+async function pollSyncStatus(){
+  try{
+    const s = await api('/api/sync/status');
+    if(s.running){
+      gState.wasSyncing = true;
+      clearTimeout(gState.syncTimer);
+      gState.syncTimer = setTimeout(pollSyncStatus, 3000);
+    } else {
+      if(gState.wasSyncing){
+        gState.wasSyncing = false;
+        loadDashboard();
+        if(gState.currentTab==='privacy') loadLists();
+      }
+    }
+  }catch(e){}
+}
+
+// ==================== REGISTROS ====================
+function setLogView(v){
+  gState.logView = v;
+  $('st-all').classList.toggle('active', v==='all');
+  $('st-blk').classList.toggle('active', v==='blocked');
+  loadQueryLog();
+}
+async function loadQueryLog(){
+  try{
+    const d = await api('/api/querylog?view='+encodeURIComponent(gState.logView||'all'));
+    if(d.entries) gState.queryLog = d.entries;
+    if(d.blockedEntries) gState.blockedLog = d.blockedEntries;
+    $('blk-cnt-badge').textContent = (d.blockedCount != null) ? d.blockedCount : gState.blockedLog.length;
+    renderQueryLog();
+  }catch(e){}
+}
+function qTypeName(t){
+  return ({1:'A',28:'AAAA',5:'CNAME',15:'MX',16:'TXT',65:'HTTPS',64:'SVCB',12:'PTR',33:'SRV'})[t] || ('T'+t);
+}
+function statusBadge(s){
+  if(s===1) return '<span class="badge b-red">Lista de Bloqueio</span>';
+  if(s===2) return '<span class="badge b-red">Bloqueado (Manual)</span>';
+  if(s===3) return '<span class="badge b-red">App / Jogo</span>';
+  if(s===6) return '<span class="badge b-warn">Rastreamento Nativo</span>';
+  if(s===7) return '<span class="badge b-red">Categoria</span>';
+  if(s===8) return '<span class="badge b-purple">YouTube Restrito / Safe</span>';
+  if(s===9) return '<span class="badge b-purple">Horário de Pausa</span>';
+  if(s===4) return '<span class="badge b-purple">Whitelist</span>';
+  if(s===5) return '<span class="badge b-ok">Cache</span>';
+  return '<span class="badge b-green">Permitido</span>';
+}
+function fmtTime(ts){
+  if(ts > 1700000000) return new Date(ts*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  return fmtUptime(ts);
+}
+function renderQueryLog(){
+  const q = ($('ql-search').value||'').toLowerCase();
+  const reason = $('ql-reason').value;
+  const src = (gState.logView === 'blocked') ? gState.blockedLog : gState.queryLog;
+  const rows = src.filter(e=>{
+    if(reason !== 'all' && String(e.status) !== reason) return false;
+    if(q && !e.domain.toLowerCase().includes(q) && !e.client.includes(q) && !(e.clientName||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const body = $('ql-body'), mob = $('ql-mobile');
+  body.innerHTML = ''; mob.innerHTML = '';
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px">Nenhum registro encontrado</td></tr>';
+    mob.innerHTML='<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px">Nenhum registro encontrado</div>';
+    return;
+  }
+
+  rows.forEach(e=>{
+    const isB = (e.status===1||e.status===2||e.status===3||e.status===6||e.status===7||e.status===9);
+    const actType = isB ? 'allow' : 'deny';
+    const cliHtml = e.clientName
+      ? `<strong>${esc(e.clientName)}</strong><div class="mono" style="font-size:11px;color:var(--muted)">${esc(e.client)}</div>`
+      : `<span class="mono">${esc(e.client)}</span>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="mono">${fmtTime(e.ts)}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td class="mono" style="font-weight:600">${esc(e.domain)}</td>
+      <td><span class="badge b-green">${qTypeName(e.qtype)}</span></td>
+      <td>${cliHtml}</td>
+      <td class="mono">${e.lat} ms</td>
+      <td><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></td>`;
+    tr.querySelector('button').onclick = ()=>quickRule(actType, e.domain);
+    body.appendChild(tr);
+
+    const mc = document.createElement('div');
+    mc.className = 'log-mcard';
+    mc.innerHTML = `<div class="log-mtop">${statusBadge(e.status)}<span class="mono" style="color:var(--muted);font-size:11.5px">${fmtTime(e.ts)} &bull; ${e.lat} ms</span></div>
+      <div class="log-mdom mono">${esc(e.domain)}</div>
+      <div class="log-mbot"><span style="font-size:12px;color:var(--muted)">${esc(e.clientName||e.client)} (${qTypeName(e.qtype)})</span><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></div>`;
+    mc.querySelector('button').onclick = ()=>quickRule(actType, e.domain);
+    mob.appendChild(mc);
+  });
+}
+async function quickRule(type, domain){
+  const r = await api('/api/rules/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`type=${type}&domain=${encodeURIComponent(domain)}`});
+  if(r.ok){ toast((type==='deny'?'Bloqueado: ':'Liberado: ')+domain); loadQueryLog(); }
+  else toast(r.error||'Erro ao aplicar regra');
+}
+
+// ==================== SETTINGS ====================
+async function loadSettings(){
+  const s = await api('/api/settings');
+  $('set-upmode').value = String(s.upstreamMode||0);
+  $('set-doh1').value = s.dohUrl1||'https://dns.adguard-dns.com/dns-query';
+  $('set-doh2').value = s.dohUrl2||'https://dns.quad9.net/dns-query';
+  $('set-up1').value = s.upstream1||'1.1.1.1';
+  $('set-up2').value = s.upstream2||'9.9.9.9';
+  $('set-bmode').value = String(s.blockMode||0);
+  $('set-cache').checked = !!s.cacheEnabled;
+  $('set-ipv6').checked = !!s.blockIPv6Ads;
+  toggleUpstreamModeUi();
+
+  $('set-retention').value = String(s.retentionDays||30);
+
+  $('set-ssid').value = s.wifiSsid||'';
+  $('set-wpass').value = '';
+  $('set-host').value = s.hostname||'dns-block';
+  $('set-static').checked = !!s.useStaticIp;
+  $('set-ip').value = s.staticIp||'192.168.1.53';
+  $('set-gw').value = s.gateway||'192.168.1.1';
+  $('set-sn').value = s.subnet||'255.255.255.0';
+  toggleStaticFields('set-static','set-static-box');
+  $('set-auser').value = s.adminUser||'admin';
+}
+function applyDohPreset(val){
+  if(!val) return;
+  const [a,b] = val.split('|');
+  $('set-doh1').value = a; $('set-doh2').value = b;
+}
+async function saveDnsSettings(){
+  const p = new URLSearchParams({
+    upmode:$('set-upmode').value, doh1:$('set-doh1').value.trim(), doh2:$('set-doh2').value.trim(),
+    up1:$('set-up1').value.trim(), up2:$('set-up2').value.trim(),
+    bmode:$('set-bmode').value, cache:$('set-cache').checked?'1':'0', ipv6:$('set-ipv6').checked?'1':'0'
+  });
+  const r = await api('/api/settings/dns',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok){ toast('Configurações DNS/DoH salvas!'); loadDashboard(); }
+  else toast(r.error||'URL DoH deve começar com https://');
+}
+async function clearDnsCache(){ await api('/api/cache/clear',{method:'POST'}); toast('Cache DNS limpo!'); }
+async function saveRetention(){
+  const r = await api('/api/settings/retention',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'days='+$('set-retention').value});
+  if(r.ok) toast('Retenção de dados atualizada!');
+}
+async function saveNetworkSettings(){
+  const p = new URLSearchParams({
+    ssid:$('set-ssid').value.trim(), pass:$('set-wpass').value,
+    host:$('set-host').value.trim(), useStatic:$('set-static').checked?'1':'0',
+    ip:$('set-ip').value.trim(), gw:$('set-gw').value.trim(), sn:$('set-sn').value.trim()
+  });
+  const r = await api('/api/settings/network',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok) toast('Rede salva! Reiniciando dns-block...');
+  else toast(r.error||'Erro ao salvar configurações de rede');
+}
+async function saveAccountSettings(){
+  const u=$('set-auser').value.trim(), p=$('set-apass').value;
+  if(u.length<3 || p.length<4){ toast('Usuário >= 3 e senha >= 4 caracteres'); return; }
+  const r = await api('/api/settings/account',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`user=${encodeURIComponent(u)}&pass=${encodeURIComponent(p)}`});
+  if(r.ok){ $('set-apass').value=''; toast('Credenciais atualizadas!'); }
+  else toast(r.error||'Erro ao atualizar credenciais');
+}
+async function resetStats(){ await api('/api/system/reset-stats',{method:'POST'}); toast('Estatísticas zeradas'); loadDashboard(); }
+async function rebootDevice(){ await api('/api/system/reboot',{method:'POST'}); toast('Serviços do dns-block recarregados!'); }
+async function factoryReset(){ await api('/api/system/factory-reset',{method:'POST'}); toast('Reset de fábrica concluído!'); }
+
+// ==================== LOCAL DNS & KUBERNETES EXTERNAL-DNS ====================
+async function loadLocalDns(){
+  try{
+    const d = await api('/api/localdns');
+    const ip = gState.ip || '192.168.1.53';
+    const whAddr = d.webhookAddr || ':8888';
+    const whPort = whAddr.includes(':') ? whAddr.split(':').pop() : '8888';
+    const whUrl = `http://${ip}:${whPort}`;
+    $('k8s-wh-badge').textContent = d.webhookEnabled ? `Ativo (${whAddr})` : 'Desativado';
+    $('k8s-wh-badge').className = 'badge ' + (d.webhookEnabled ? 'b-ok' : 'b-warn');
+    $('k8s-wh-url').textContent = d.webhookEnabled ? whUrl : 'Desativado (-webhook="")';
+    $('k8s-wh-domains').value = (d.webhookDomains||[]).join(', ');
+    const domArgs = (d.webhookDomains||[]).map(x=>`  - --domain-filter=${x}`).join('\n');
+    $('k8s-wh-cmd').textContent = `args:\n  - --source=ingress\n  - --source=service\n  - --provider=webhook\n  - --webhook-provider-url=${whUrl}\n  - --registry=txt\n  - --txt-owner-id=homelab-k8s${domArgs?'\n'+domArgs:''}`;
+
+    const tb = $('ld-body'); tb.innerHTML = '';
+    const recs = d.records || [];
+    if(!recs.length){
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">Nenhum registro DNS local cadastrado ainda.</td></tr>';
+      return;
+    }
+    recs.forEach(r=>{
+      const isK8s = r.managedBy === 'external-dns';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="mono" style="font-weight:700">${esc(r.dnsName)}</td>
+        <td><span class="badge b-green">${esc(r.recordType)}</span></td>
+        <td class="mono" style="max-width:260px;word-break:break-all">${esc((r.targets||[]).join(', '))}</td>
+        <td class="mono">${r.recordTTL||300}s</td>
+        <td><span class="badge ${isK8s?'b-purple':'b-ok'}">${isK8s?'external-dns':'Manual'}</span></td>
+        <td><button class="btn btn-danger btn-sm">Remover</button></td>`;
+      tr.querySelector('button').onclick = ()=>deleteLocalDnsRecord(r.dnsName, r.recordType, r.setIdentifier||'');
+      tb.appendChild(tr);
+    });
+  }catch(e){}
+}
+async function addLocalDnsRecord(){
+  const p = new URLSearchParams({
+    dnsName:$('ld-name').value.trim(),
+    recordType:$('ld-type').value,
+    target:$('ld-target').value.trim(),
+    ttl:$('ld-ttl').value
+  });
+  const r = await api('/api/localdns/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok){ $('ld-name').value=''; $('ld-target').value=''; toast('Registro DNS local salvo!'); loadLocalDns(); }
+  else toast(r.error||'Erro ao salvar registro');
+}
+async function deleteLocalDnsRecord(dnsName, recordType, setIdentifier){
+  const p = new URLSearchParams({dnsName, recordType, setIdentifier});
+  await api('/api/localdns/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  toast('Registro removido'); loadLocalDns();
+}
+async function saveWebhookConfig(){
+  const p = new URLSearchParams({domains:$('k8s-wh-domains').value.trim()});
+  const r = await api('/api/localdns/webhook-config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok){ toast('Filtro do external-dns salvo!'); loadLocalDns(); }
+}
+
+// ==================== CONDITIONAL FORWARDING ====================
+async function loadForwarding(){
+  try{
+    const d = await api('/api/forwarding');
+    const tb = $('cf-body'); tb.innerHTML = '';
+    const rules = d.rules || [];
+    if(!rules.length){
+      tb.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px">Nenhuma regra de encaminhamento condicional cadastrada.</td></tr>';
+      return;
+    }
+    rules.forEach(r=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="mono" style="font-weight:700">${esc(r.domain)}</td>
+        <td class="mono">${esc(r.upstream)}</td>
+        <td><button class="btn btn-danger btn-sm">Remover</button></td>`;
+      tr.querySelector('button').onclick = ()=>deleteForwardingRule(r.domain);
+      tb.appendChild(tr);
+    });
+  }catch(e){}
+}
+async function addForwardingRule(){
+  const p = new URLSearchParams({domain:$('cf-dom').value.trim(), upstream:$('cf-up').value.trim()});
+  const r = await api('/api/forwarding/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
+  if(r.ok){ $('cf-dom').value=''; $('cf-up').value=''; toast('Encaminhamento salvo!'); loadForwarding(); }
+  else toast(r.error||'Erro ao salvar regra');
+}
+async function deleteForwardingRule(domain){
+  await api('/api/forwarding/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'domain='+encodeURIComponent(domain)});
+  toast('Regra removida'); loadForwarding();
+}
+
+// ==================== BACKUP, RESTORE & PROMETHEUS ====================
+function downloadBackup(){
+  window.location.href = '/api/system/backup';
+  toast('Gerando arquivo de backup...');
+}
+function handleRestoreFile(inp){
+  const file = inp.files && inp.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const jsonText = String(reader.result||'');
+    inp.value = '';
+    confirmAction('Restaurar backup?','Isso substituirá listas, regras, DNS local, encaminhamentos e perfis de dispositivos (seu login atual será mantido).', async ()=>{
+      const r = await api('/api/system/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:jsonText});
+      if(r.ok){ toast('Backup restaurado com sucesso!'); loadDashboard(); loadSettings(); pollSyncStatus(); }
+      else toast(r.error||'Arquivo de backup inválido');
+    });
+  };
+  reader.readAsText(file);
+}
+function updatePromSnippet(){
+  const host = (gState.ip || '192.168.1.53') + (window.location.port ? ':'+window.location.port : '');
+  const el = $('prom-snippet');
+  if(el) el.textContent = `scrape_configs:\n  - job_name: "dns-block"\n    metrics_path: /metrics\n    static_configs:\n      - targets: ["${host}"]`;
+}
+
+function updateGuideIps(){
+  const ip = gState.ip || '192.168.1.53';
+  const url = 'http://'+ip+'/';
+  const mdns = 'http://'+(gState.hostname||'dns-block')+'.local';
+  if($('gd-ip-badge')) $('gd-ip-badge').textContent = ip;
+  document.querySelectorAll('.gd-ip').forEach(el=>el.textContent = ip);
+  document.querySelectorAll('.gd-url').forEach(el=>el.textContent = url);
+  document.querySelectorAll('.gd-mdns').forEach(el=>el.textContent = mdns);
+}
+
+boot();
+</script>
+</body>
+</html>
