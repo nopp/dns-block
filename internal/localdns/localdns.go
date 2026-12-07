@@ -1,19 +1,22 @@
 package localdns
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
+
+	"dns-block/internal/config"
 )
 
 const DefaultTTL uint32 = 300
 
-// Supported record types for Local DNS and Kubernetes external-dns.
 var SupportedTypes = map[string]bool{
 	"A":     true,
 	"AAAA":  true,
@@ -21,7 +24,6 @@ var SupportedTypes = map[string]bool{
 	"TXT":   true,
 }
 
-// Record represents a local DNS RRSet (compatible with external-dns Endpoint).
 type Record struct {
 	DNSName       string            `json:"dnsName"`
 	RecordType    string            `json:"recordType"`
@@ -32,14 +34,21 @@ type Record struct {
 	ManagedBy     string            `json:"managedBy,omitempty"` // "manual" or "external-dns"
 }
 
-// ResolveResult is returned by Store.Resolve for DNS server packet encoding.
+func (r Record) key() recordKey {
+	return recordKey{
+		dnsName:       r.DNSName,
+		recordType:    r.RecordType,
+		setIdentifier: r.SetIdentifier,
+	}
+}
+
 type ResolveResult struct {
-	Found       bool     // true if domain exists in local DNS (even if NODATA for requested qtype)
-	RecordType  string   // "A", "AAAA", "CNAME", "TXT", or "" for NODATA
-	Targets     []string // matching RR targets
+	Found       bool
+	RecordType  string
+	Targets     []string
 	TTL         uint32
-	CNAMEChain  []string // optional local A/AAAA targets if RecordType == "CNAME" and target is also local
-	CNAMEQType  uint16   // 1 (A) or 28 (AAAA) for CNAMEChain
+	CNAMEChain  []string
+	CNAMEQType  uint16
 	CNAMEChainT uint32
 }
 
@@ -49,17 +58,15 @@ type recordKey struct {
 	setIdentifier string
 }
 
-// Store manages local DNS records with thread-safe lookups and atomic JSON persistence.
 type Store struct {
 	mu      sync.RWMutex
 	dataDir string
 	records map[recordKey]Record
 }
 
-// NewStore creates a Store backed by <dataDir>/local_dns.json and loads existing records.
 func NewStore(dataDir string) (*Store, error) {
 	if dataDir == "" {
-		dataDir = "data"
+		dataDir = config.DefaultDataDir
 	}
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return nil, err
@@ -72,27 +79,21 @@ func NewStore(dataDir string) (*Store, error) {
 	return s, nil
 }
 
-// NormalizeDNSName lowercases a DNS name and trims trailing/leading whitespace and trailing dots.
-// Wildcards like "*.k8s.home.arpa" are preserved.
+// NormalizeDNSName lowercases a DNS name and trims surrounding spaces and trailing dots.
+// Leading wildcards like "*.home.arpa" are preserved.
 func NormalizeDNSName(raw string) (string, bool) {
-	name := strings.ToLower(strings.TrimSpace(raw))
-	name = strings.TrimRight(name, ".")
+	name := strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), ".")
 	if name == "" || len(name) > 253 {
 		return "", false
 	}
-	wildcard := false
-	check := name
-	if strings.HasPrefix(name, "*.") {
-		wildcard = true
-		check = name[2:]
-	}
+
+	check, wildcard := strings.CutPrefix(name, "*.")
 	if check == "" || strings.HasPrefix(check, ".") || strings.Contains(check, "..") {
 		return "", false
 	}
 	for i := 0; i < len(check); i++ {
 		c := check[i]
-		ok := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'
-		if !ok {
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') {
 			return "", false
 		}
 	}
@@ -102,7 +103,6 @@ func NormalizeDNSName(raw string) (string, bool) {
 	return check, true
 }
 
-// ValidateRecord checks record type and targets and returns a normalized copy.
 func ValidateRecord(rec Record) (Record, error) {
 	name, ok := NormalizeDNSName(rec.DNSName)
 	if !ok {
@@ -117,8 +117,8 @@ func ValidateRecord(rec Record) (Record, error) {
 	}
 
 	cleaned := make([]string, 0, len(rec.Targets))
-	for _, t := range rec.Targets {
-		t = strings.TrimSpace(t)
+	for _, raw := range rec.Targets {
+		t := strings.TrimSpace(raw)
 		if t == "" {
 			continue
 		}
@@ -142,7 +142,6 @@ func ValidateRecord(rec Record) (Record, error) {
 			}
 			cleaned = append(cleaned, cname)
 		case "TXT":
-			// Preserve exact TXT value (including optional quotes used by external-dns)
 			cleaned = append(cleaned, t)
 		}
 	}
@@ -159,26 +158,17 @@ func ValidateRecord(rec Record) (Record, error) {
 		managedBy = "manual"
 	}
 
-	var labels map[string]string
-	if len(rec.Labels) > 0 {
-		labels = make(map[string]string, len(rec.Labels))
-		for k, v := range rec.Labels {
-			labels[k] = v
-		}
-	}
-
 	return Record{
 		DNSName:       name,
 		RecordType:    rtype,
 		Targets:       cleaned,
 		TTL:           ttl,
 		SetIdentifier: strings.TrimSpace(rec.SetIdentifier),
-		Labels:        labels,
+		Labels:        maps.Clone(rec.Labels),
 		ManagedBy:     managedBy,
 	}, nil
 }
 
-// List returns a sorted copy of all local DNS records.
 func (s *Store) List() []Record {
 	s.mu.RLock()
 	out := make([]Record, 0, len(s.records))
@@ -187,112 +177,94 @@ func (s *Store) List() []Record {
 	}
 	s.mu.RUnlock()
 
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].DNSName != out[j].DNSName {
-			return out[i].DNSName < out[j].DNSName
-		}
-		if out[i].RecordType != out[j].RecordType {
-			return out[i].RecordType < out[j].RecordType
-		}
-		return out[i].SetIdentifier < out[j].SetIdentifier
-	})
+	sortRecords(out)
 	return out
 }
 
-// Upsert validates and stores a record atomically on disk.
 func (s *Store) Upsert(rec Record) error {
 	norm, err := ValidateRecord(rec)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	k := recordKey{dnsName: norm.DNSName, recordType: norm.RecordType, setIdentifier: norm.SetIdentifier}
-	s.records[k] = norm
-	err = s.saveLocked()
-	s.mu.Unlock()
-	return err
+	defer s.mu.Unlock()
+
+	s.records[norm.key()] = norm
+	return s.saveLocked()
 }
 
-// Delete removes a record by DNS name, type, and optional setIdentifier.
 func (s *Store) Delete(dnsName, recordType, setIdentifier string) error {
 	name, ok := NormalizeDNSName(dnsName)
 	if !ok {
 		return errors.New("dominio invalido")
 	}
-	rtype := strings.ToUpper(strings.TrimSpace(recordType))
-	k := recordKey{dnsName: name, recordType: rtype, setIdentifier: strings.TrimSpace(setIdentifier)}
-
-	s.mu.Lock()
-	delete(s.records, k)
-	err := s.saveLocked()
-	s.mu.Unlock()
-	return err
-}
-
-// ApplyChanges atomically applies external-dns Delete, UpdateOld, UpdateNew, and Create batches.
-func (s *Store) ApplyChanges(toDelete, updateOld, updateNew, toCreate []Record) error {
-	validatedCreate := make([]Record, 0, len(toCreate))
-	for _, r := range toCreate {
-		if !SupportedTypes[strings.ToUpper(strings.TrimSpace(r.RecordType))] {
-			continue
-		}
-		r.ManagedBy = "external-dns"
-		norm, err := ValidateRecord(r)
-		if err != nil {
-			return err
-		}
-		validatedCreate = append(validatedCreate, norm)
-	}
-	validatedUpdateNew := make([]Record, 0, len(updateNew))
-	for _, r := range updateNew {
-		if !SupportedTypes[strings.ToUpper(strings.TrimSpace(r.RecordType))] {
-			continue
-		}
-		r.ManagedBy = "external-dns"
-		norm, err := ValidateRecord(r)
-		if err != nil {
-			return err
-		}
-		validatedUpdateNew = append(validatedUpdateNew, norm)
+	k := recordKey{
+		dnsName:       name,
+		recordType:    strings.ToUpper(strings.TrimSpace(recordType)),
+		setIdentifier: strings.TrimSpace(setIdentifier),
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for _, r := range toDelete {
-		if name, ok := NormalizeDNSName(r.DNSName); ok {
-			k := recordKey{dnsName: name, recordType: strings.ToUpper(strings.TrimSpace(r.RecordType)), setIdentifier: strings.TrimSpace(r.SetIdentifier)}
-			delete(s.records, k)
+	delete(s.records, k)
+	return s.saveLocked()
+}
+
+// ApplyChanges atomically applies external-dns delete, update, and create batches.
+func (s *Store) ApplyChanges(toDelete, updateOld, updateNew, toCreate []Record) error {
+	validated, err := validateBatch(append(slices.Clone(updateNew), toCreate...))
+	if err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, batch := range [][]Record{toDelete, updateOld} {
+		for _, r := range batch {
+			if name, ok := NormalizeDNSName(r.DNSName); ok {
+				k := recordKey{
+					dnsName:       name,
+					recordType:    strings.ToUpper(strings.TrimSpace(r.RecordType)),
+					setIdentifier: strings.TrimSpace(r.SetIdentifier),
+				}
+				delete(s.records, k)
+			}
 		}
 	}
-	for _, r := range updateOld {
-		if name, ok := NormalizeDNSName(r.DNSName); ok {
-			k := recordKey{dnsName: name, recordType: strings.ToUpper(strings.TrimSpace(r.RecordType)), setIdentifier: strings.TrimSpace(r.SetIdentifier)}
-			delete(s.records, k)
-		}
-	}
-	for _, r := range validatedUpdateNew {
-		k := recordKey{dnsName: r.DNSName, recordType: r.RecordType, setIdentifier: r.SetIdentifier}
-		s.records[k] = r
-	}
-	for _, r := range validatedCreate {
-		k := recordKey{dnsName: r.DNSName, recordType: r.RecordType, setIdentifier: r.SetIdentifier}
-		s.records[k] = r
+	for _, r := range validated {
+		s.records[r.key()] = r
 	}
 	return s.saveLocked()
 }
 
-// Clear removes all local DNS records (used during factory reset).
-func (s *Store) Clear() error {
-	s.mu.Lock()
-	s.records = make(map[recordKey]Record)
-	err := s.saveLocked()
-	s.mu.Unlock()
-	return err
+func validateBatch(records []Record) ([]Record, error) {
+	out := make([]Record, 0, len(records))
+	for _, r := range records {
+		if !SupportedTypes[strings.ToUpper(strings.TrimSpace(r.RecordType))] {
+			continue
+		}
+		r.ManagedBy = "external-dns"
+		norm, err := ValidateRecord(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, norm)
+	}
+	return out, nil
 }
 
-// Resolve looks up domain for the requested DNS QTYPE (1=A, 28=AAAA, 5=CNAME, 16=TXT).
-// Supports exact match, wildcard (*.parent), CNAME chaining to local targets, and NODATA.
+func (s *Store) Clear() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	clear(s.records)
+	return s.saveLocked()
+}
+
+// Resolve looks up domain for the requested DNS QTYPE (A, AAAA, CNAME, TXT),
+// supporting exact names, single-level wildcards (*.parent), local CNAME chains, and NODATA.
 func (s *Store) Resolve(domain string, qtype uint16) ResolveResult {
 	name := strings.ToLower(strings.TrimRight(domain, "."))
 	if name == "" {
@@ -303,14 +275,12 @@ func (s *Store) Resolve(domain string, qtype uint16) ResolveResult {
 	defer s.mu.RUnlock()
 
 	candidates := []string{name}
-	if dot := strings.IndexByte(name, '.'); dot > 0 && dot+1 < len(name) {
-		candidates = append(candidates, "*."+name[dot+1:])
+	if _, rest, ok := strings.Cut(name, "."); ok && rest != "" {
+		candidates = append(candidates, "*."+rest)
 	}
 
 	wantType := qtypeToString(qtype)
-
 	for _, cand := range candidates {
-		// 1. Exact QTYPE match
 		if wantType != "" {
 			if targets, ttl, ok := s.collectTargetsLocked(cand, wantType); ok {
 				return ResolveResult{
@@ -322,7 +292,6 @@ func (s *Store) Resolve(domain string, qtype uint16) ResolveResult {
 			}
 		}
 
-		// 2. CNAME fallback (for A, AAAA, CNAME, or any query)
 		if cnameTargets, ttl, ok := s.collectTargetsLocked(cand, "CNAME"); ok {
 			res := ResolveResult{
 				Found:      true,
@@ -330,9 +299,8 @@ func (s *Store) Resolve(domain string, qtype uint16) ResolveResult {
 				Targets:    cnameTargets[:1],
 				TTL:        ttl,
 			}
-			// If querying A or AAAA and the CNAME target is also in local DNS, chain it!
 			if (qtype == 1 || qtype == 28) && len(cnameTargets) > 0 {
-				if chainTargets, chainTTL, ok2 := s.collectTargetsLocked(cnameTargets[0], wantType); ok2 {
+				if chainTargets, chainTTL, ok := s.collectTargetsLocked(cnameTargets[0], wantType); ok {
 					res.CNAMEChain = chainTargets
 					res.CNAMEQType = qtype
 					res.CNAMEChainT = chainTTL
@@ -341,9 +309,8 @@ func (s *Store) Resolve(domain string, qtype uint16) ResolveResult {
 			return res
 		}
 
-		// 3. Domain exists locally under another record type -> return NODATA instead of leaking upstream
 		if s.domainExistsLocked(cand) {
-			return ResolveResult{Found: true}
+			return ResolveResult{Found: true} // NODATA
 		}
 	}
 
@@ -396,20 +363,25 @@ func qtypeToString(qtype uint16) string {
 
 func cloneRecord(r Record) Record {
 	cp := r
-	cp.Targets = append([]string(nil), r.Targets...)
-	if len(r.Labels) > 0 {
-		cp.Labels = make(map[string]string, len(r.Labels))
-		for k, v := range r.Labels {
-			cp.Labels[k] = v
-		}
-	}
+	cp.Targets = slices.Clone(r.Targets)
+	cp.Labels = maps.Clone(r.Labels)
 	return cp
 }
 
-// Load reads local_dns.json from dataDir.
+func sortRecords(list []Record) {
+	slices.SortFunc(list, func(a, b Record) int {
+		if c := cmp.Compare(a.DNSName, b.DNSName); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.RecordType, b.RecordType); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.SetIdentifier, b.SetIdentifier)
+	})
+}
+
 func (s *Store) Load() error {
-	path := filepath.Join(s.dataDir, "local_dns.json")
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Join(s.dataDir, "local_dns.json"))
 	if err != nil {
 		return err
 	}
@@ -417,43 +389,29 @@ func (s *Store) Load() error {
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return err
 	}
+
 	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	s.records = make(map[recordKey]Record, len(list))
 	for _, r := range list {
 		if norm, err := ValidateRecord(r); err == nil {
-			k := recordKey{dnsName: norm.DNSName, recordType: norm.RecordType, setIdentifier: norm.SetIdentifier}
-			s.records[k] = norm
+			s.records[norm.key()] = norm
 		}
 	}
-	s.mu.Unlock()
 	return nil
 }
 
 func (s *Store) saveLocked() error {
-	if err := os.MkdirAll(s.dataDir, 0o755); err != nil {
-		return err
-	}
 	list := make([]Record, 0, len(s.records))
 	for _, r := range s.records {
 		list = append(list, r)
 	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].DNSName != list[j].DNSName {
-			return list[i].DNSName < list[j].DNSName
-		}
-		if list[i].RecordType != list[j].RecordType {
-			return list[i].RecordType < list[j].RecordType
-		}
-		return list[i].SetIdentifier < list[j].SetIdentifier
-	})
+	sortRecords(list)
+
 	raw, err := json.MarshalIndent(list, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmpPath := filepath.Join(s.dataDir, "local_dns.json.tmp")
-	finalPath := filepath.Join(s.dataDir, "local_dns.json")
-	if err := os.WriteFile(tmpPath, raw, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmpPath, finalPath)
+	return config.WriteFileAtomic(filepath.Join(s.dataDir, "local_dns.json"), raw, 0o644)
 }
