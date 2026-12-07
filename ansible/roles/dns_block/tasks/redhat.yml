@@ -1,0 +1,8 @@
+---
+- name: Install base packages (RHEL/Rocky/Alma/Fedora)
+  ansible.builtin.package:
+    name:
+      - ca-certificates
+      - curl
+      - policycoreutils
+    state: present

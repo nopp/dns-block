@@ -1,0 +1,34 @@
+---
+dns_block_install_method: build_local
+dns_block_source_dir: "{{ playbook_dir }}/.."
+dns_block_local_binary_path: ""
+
+dns_block_user: dns-block
+dns_block_group: dns-block
+dns_block_bin_path: /usr/local/bin/dns-block
+dns_block_data_dir: /var/lib/dns-block
+dns_block_env_file: /etc/dns-block.env
+
+dns_block_timezone: America/Sao_Paulo
+dns_block_http_addr: ":80"
+dns_block_dns_addr: ":53"
+dns_block_webhook_addr: ":8888"
+dns_block_webhook_domains: ""
+dns_block_webhook_token: ""
+dns_block_metrics_token: ""
+dns_block_allow_cidrs: ""
+
+dns_block_disable_systemd_resolved_stub: true
+dns_block_fallback_resolvers:
+  - 1.1.1.1
+  - 9.9.9.9
+
+dns_block_configure_firewall: true
+dns_block_manage_selinux: true
+
+dns_block_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+  arm64: arm64
+  armv7l: arm
+  armv6l: arm

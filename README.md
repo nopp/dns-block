@@ -101,6 +101,21 @@ sudo systemctl enable --now dns-block
 
 > **Note for Ubuntu/Debian servers:** If `systemd-resolved` is already listening on port `53`, disable its stub listener (`DNSStubListener=no` in `/etc/systemd/resolved.conf`) before starting `dns-block` on `:53`.
 
+### 4. Deploy with Ansible (Debian & RedHat)
+
+An automated Ansible playbook and role are provided in [ansible/](ansible/README.md), supporting both **Debian-like** (Debian, Ubuntu, Raspberry Pi OS) and **RedHat-like** (RHEL, Rocky Linux, AlmaLinux, Fedora) hosts using only built-in `ansible.builtin` modules.
+
+It automatically cross-compiles the static Linux binary for each target architecture (`amd64`, `arm64`, `arm`), frees port `53` if `systemd-resolved` is active, installs the hardened `systemd` unit, restores SELinux contexts (RedHat), opens **UFW** or **firewalld** ports if enabled, and verifies health after startup:
+
+```bash
+cd ansible
+cp inventory.ini.example inventory.ini
+# Edit inventory.ini with your host IP(s) and SSH user
+ansible-playbook playbook.yml
+```
+
+See [ansible/README.md](ansible/README.md) for tags (`upgrade`, `config`, `firewall`), pre-built binary mode, and all configurable variables.
+
 ---
 
 ## Configuration (CLI Flags & Environment Variables)
@@ -182,6 +197,7 @@ dns-block/
 ├── main.go                       # Entry point, CLI/env config, graceful shutdown & schedulers
 ├── Dockerfile                    # Multi-stage Alpine container build
 ├── docker-compose.yml            # Ready-to-run Docker Compose stack
+├── ansible/                      # Ansible playbook & role (Debian-like & RedHat-like Linux)
 ├── deploy/
 │   └── dns-block.service         # Hardened systemd unit with CAP_NET_BIND_SERVICE
 ├── assets/                       # Project logos

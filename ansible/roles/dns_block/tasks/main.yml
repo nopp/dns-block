@@ -1,0 +1,49 @@
+---
+- name: Resolve target Go architecture and listening ports
+  ansible.builtin.set_fact:
+    dns_block_goarch: "{{ dns_block_arch_map[ansible_architecture] | default('amd64') }}"
+    dns_block_http_port: "{{ (dns_block_http_addr | split(':') | last) if (dns_block_http_addr | length > 0) else '' }}"
+    dns_block_dns_port: "{{ (dns_block_dns_addr | split(':') | last) if (dns_block_dns_addr | length > 0) else '' }}"
+    dns_block_webhook_port: "{{ (dns_block_webhook_addr | split(':') | last) if (dns_block_webhook_addr | length > 0) else '' }}"
+  tags: [always]
+
+- name: Run Debian-family preparation tasks
+  ansible.builtin.include_tasks: debian.yml
+  when: ansible_os_family == "Debian"
+  tags: [packages, os]
+
+- name: Run RedHat-family preparation tasks
+  ansible.builtin.include_tasks: redhat.yml
+  when: ansible_os_family == "RedHat"
+  tags: [packages, os]
+
+- name: Free port 53 if systemd-resolved stub listener is active
+  ansible.builtin.include_tasks: resolved.yml
+  when:
+    - dns_block_disable_systemd_resolved_stub | bool
+    - dns_block_dns_port == "53"
+  tags: [resolved, os]
+
+- name: Install dns-block binary, config, and systemd service
+  ansible.builtin.include_tasks: install.yml
+  tags: [install, config, upgrade]
+
+- name: Configure host firewall (ufw or firewalld)
+  ansible.builtin.include_tasks: firewall.yml
+  when: dns_block_configure_firewall | bool
+  tags: [firewall]
+
+- name: Flush handlers before health verification
+  ansible.builtin.meta: flush_handlers
+  tags: [install, config, upgrade]
+
+- name: Wait for dns-block web panel to respond
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ dns_block_http_port }}/api/status"
+    status_code: 200
+  register: dns_block_health
+  retries: 10
+  delay: 2
+  until: dns_block_health.status == 200
+  when: dns_block_http_port | length > 0
+  tags: [verify, install, upgrade]

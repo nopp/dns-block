@@ -1,0 +1,8 @@
+# Copy this file to inventory.ini and replace with your Linux host(s).
+# Supports Debian-like (Debian, Ubuntu, Raspberry Pi OS) and
+# RedHat-like (RHEL, Rocky Linux, AlmaLinux, Fedora) servers.
+
+[dns_servers]
+dns-primary   ansible_host=192.168.1.53 ansible_user=ubuntu
+# Optional secondary node for homelab HA:
+# dns-secondary ansible_host=192.168.1.54 ansible_user=rocky

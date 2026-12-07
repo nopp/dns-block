@@ -1,0 +1,58 @@
+---
+- name: Build list of firewall ports to open
+  ansible.builtin.set_fact:
+    dns_block_fw_ports: >-
+      {{
+        ([] +
+          ([dns_block_dns_port ~ '/udp', dns_block_dns_port ~ '/tcp'] if (dns_block_dns_port | length > 0) else []) +
+          ([dns_block_http_port ~ '/tcp'] if (dns_block_http_port | length > 0) else []) +
+          ([dns_block_webhook_port ~ '/tcp'] if (dns_block_webhook_port | length > 0) else [])
+        )
+      }}
+
+# Debian / Ubuntu — UFW (only applied if ufw is installed and active)
+- name: Check UFW status on Debian-family hosts
+  ansible.builtin.command:
+    cmd: ufw status
+  register: ufw_status
+  changed_when: false
+  failed_when: false
+  when: ansible_os_family == "Debian"
+
+- name: Open dns-block ports in UFW
+  ansible.builtin.command:
+    cmd: "ufw allow {{ item }} comment dns-block"
+  loop: "{{ dns_block_fw_ports }}"
+  register: ufw_allow
+  changed_when: "'Rule added' in ufw_allow.stdout"
+  when:
+    - ansible_os_family == "Debian"
+    - ufw_status.rc == 0
+    - "'Status: active' in ufw_status.stdout"
+
+# RHEL / Rocky / Alma / Fedora — firewalld (only applied if firewalld is active)
+- name: Check firewalld status on RedHat-family hosts
+  ansible.builtin.command:
+    cmd: systemctl is-active firewalld
+  register: firewalld_status
+  changed_when: false
+  failed_when: false
+  when: ansible_os_family == "RedHat"
+
+- name: Open dns-block ports in firewalld (permanent)
+  ansible.builtin.command:
+    cmd: "firewall-cmd --permanent --add-port={{ item }}"
+  loop: "{{ dns_block_fw_ports }}"
+  register: fw_perm
+  changed_when: "'ALREADY_ENABLED' not in fw_perm.stderr"
+  when:
+    - ansible_os_family == "RedHat"
+    - firewalld_status.rc == 0
+
+- name: Reload firewalld if rules changed
+  ansible.builtin.command:
+    cmd: firewall-cmd --reload
+  when:
+    - ansible_os_family == "RedHat"
+    - firewalld_status.rc == 0
+    - fw_perm.changed | default(false)

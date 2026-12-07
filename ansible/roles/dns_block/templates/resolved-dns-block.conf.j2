@@ -1,0 +1,4 @@
+# Managed by Ansible — free port 53 so dns-block can bind directly
+[Resolve]
+DNSStubListener=no
+DNS={{ dns_block_fallback_resolvers | join(' ') }}

@@ -1,0 +1,14 @@
+---
+- name: Install and configure dns-block
+  hosts: dns_servers
+  become: true
+
+  pre_tasks:
+    - name: Verify supported Linux family (Debian or RedHat)
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family in ["Debian", "RedHat"]
+        fail_msg: "Unsupported OS family '{{ ansible_os_family }}'. Expected Debian or RedHat."
+
+  roles:
+    - role: dns_block

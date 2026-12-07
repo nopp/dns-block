@@ -1,0 +1,44 @@
+---
+- name: Check if systemd-resolved is active
+  ansible.builtin.command:
+    cmd: systemctl is-active systemd-resolved
+  register: resolved_active
+  changed_when: false
+  failed_when: false
+
+- name: Disable systemd-resolved stub listener to free port 53
+  when: resolved_active.rc == 0
+  block:
+    - name: Ensure /etc/systemd/resolved.conf.d exists
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Deploy dns-block drop-in for systemd-resolved
+      ansible.builtin.template:
+        src: resolved-dns-block.conf.j2
+        dest: /etc/systemd/resolved.conf.d/dns-block.conf
+        mode: "0644"
+      register: resolved_dropin
+
+    - name: Check /etc/resolv.conf symlink target
+      ansible.builtin.stat:
+        path: /etc/resolv.conf
+      register: resolv_conf_stat
+
+    - name: Point /etc/resolv.conf to upstream resolv.conf instead of stub-resolv.conf
+      ansible.builtin.file:
+        src: /run/systemd/resolve/resolv.conf
+        dest: /etc/resolv.conf
+        state: link
+        force: true
+      when:
+        - resolv_conf_stat.stat.islnk | default(false)
+        - resolv_conf_stat.stat.lnk_source | default('') == '/run/systemd/resolve/stub-resolv.conf'
+
+    - name: Restart systemd-resolved immediately to release port 53
+      ansible.builtin.systemd:
+        name: systemd-resolved
+        state: restarted
+      when: resolved_dropin.changed

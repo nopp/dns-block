@@ -1,0 +1,102 @@
+---
+- name: Build static Linux binary locally for target architecture ({{ dns_block_goarch }})
+  ansible.builtin.command:
+    argv:
+      - go
+      - build
+      - -trimpath
+      - -ldflags
+      - "-s -w"
+      - -o
+      - "/tmp/dns-block-linux-{{ dns_block_goarch }}"
+      - .
+    chdir: "{{ dns_block_source_dir }}"
+  environment:
+    CGO_ENABLED: "0"
+    GOOS: linux
+    GOARCH: "{{ dns_block_goarch }}"
+  delegate_to: localhost
+  become: false
+  throttle: 1
+  changed_when: false
+  when: dns_block_install_method == "build_local"
+  tags: [install, upgrade]
+
+- name: Set source binary path
+  ansible.builtin.set_fact:
+    dns_block_resolved_binary: >-
+      {{ dns_block_local_binary_path if dns_block_install_method == 'binary'
+         else '/tmp/dns-block-linux-' ~ dns_block_goarch }}
+  tags: [install, upgrade]
+
+- name: Create dns-block system group
+  ansible.builtin.group:
+    name: "{{ dns_block_group }}"
+    system: true
+    state: present
+
+- name: Create dns-block system user
+  ansible.builtin.user:
+    name: "{{ dns_block_user }}"
+    group: "{{ dns_block_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+
+- name: Create persistent data directory
+  ansible.builtin.file:
+    path: "{{ dns_block_data_dir }}"
+    state: directory
+    owner: "{{ dns_block_user }}"
+    group: "{{ dns_block_group }}"
+    mode: "0750"
+
+- name: Copy dns-block binary to target host
+  ansible.builtin.copy:
+    src: "{{ dns_block_resolved_binary }}"
+    dest: "{{ dns_block_bin_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart dns-block
+  tags: [install, upgrade]
+
+- name: Render dns-block environment file
+  ansible.builtin.template:
+    src: dns-block.env.j2
+    dest: "{{ dns_block_env_file }}"
+    owner: root
+    group: "{{ dns_block_group }}"
+    mode: "0640"
+  notify: Restart dns-block
+  tags: [install, config]
+
+- name: Install dns-block systemd unit
+  ansible.builtin.template:
+    src: dns-block.service.j2
+    dest: /etc/systemd/system/dns-block.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart dns-block
+  tags: [install, config]
+
+- name: Restore SELinux file contexts on RedHat-family hosts
+  ansible.builtin.command:
+    cmd: "restorecon -RF {{ dns_block_bin_path }} {{ dns_block_env_file }} {{ dns_block_data_dir }} /etc/systemd/system/dns-block.service"
+  changed_when: false
+  failed_when: false
+  when:
+    - ansible_os_family == "RedHat"
+    - dns_block_manage_selinux | bool
+    - ansible_selinux.status | default('disabled') == 'enabled'
+
+- name: Ensure dns-block service is enabled and running
+  ansible.builtin.systemd:
+    name: dns-block
+    daemon_reload: true
+    enabled: true
+    state: started
